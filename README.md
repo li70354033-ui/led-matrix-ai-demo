@@ -1,0 +1,43 @@
+# LED Matrix AI Demo
+
+D1-19D · ESP32-S3 · 48 × 16 红色点阵 · 固件 v0.6.1
+
+本仓库的首批基线来自 D1-06G 样板的 v0.6.1 源码包。设备支持离线文字、北京时间、蓝牙手柄贪吃蛇、手机热点配置和巴法云 MQTT 消息。断电后恢复已保存的显示内容。首次入库范围包括固件、嵌入式页面、维护工具、字库、模拟测试和协作约定。PCB 源工程、机械模型、生产资料、已编译镜像和实际设备配置不在本次提交中。
+
+## 开发入口
+
+| 任务 | 入口 |
+| --- | --- |
+| 日常操作、配网和固件构建 | [固件使用说明](firmware19d/README.md) |
+| 板级接口 | [引脚映射](firmware19d/d1_pinmap.h) |
+| 手机页面 | [本地配置](firmware19d/main/web/setup.html) · [管理页面](firmware19d/main/web/index.html) |
+| 主机模拟和网页回归 | [测试说明](firmware19d/host_sim/README.md) |
+| 字库 | [Matrix 19](firmware19d/font/README.md) · [Matrix 16 原始资料](docs/structure-network/font/README.md) |
+| 多终端协作 | [AGENTS.md](AGENTS.md) · [PR 模板](.github/pull_request_template.md) |
+
+## 构建和测试
+
+构建使用 ESP-IDF 6.0.1。Windows 环境中需预先配置对应工具链，构建脚本支持 `-SdkRoot`。不同工作树须为 `-Out` 指定不同的英文路径。以下示例只构建固件，不连接或烧录设备。
+
+```powershell
+.\firmware19d\build-19d.ps1 -Out 'D:\D1-build\example'
+```
+
+主机模拟需要 Python、项目依赖与 C11 编译器。已验证的 Windows 编译器为 MSVC。使用已准备好的独立 Python 环境，在仓库根目录执行以下命令。
+
+```powershell
+python -B -X utf8 firmware19d/font/build.py --check
+python -B -X utf8 -m unittest discover -s firmware19d/host_sim -t .
+python -B -X utf8 -m unittest discover -s firmware19d/service -p 'test_*.py'
+```
+
+## 实板和本机配置
+
+- B01 曾完成六轮软件重启和 Wi-Fi、MQTT 订阅验证。游戏手柄、外壳和不同供电条件仍需分别确认。实板测试只允许单个已授权终端占用串口。
+- 为避免发布设备标识，USB 维护工具的 `--port auto` 从每个工作树根目录的 `.local/b01.sha256` 读取本机允许的 B01 序列号摘要。文件应仅有经确认的 USB 序列号对应的 64 位十六进制 SHA-256 值。计算前去掉冒号和短横线并转成大写 ASCII。缺失或无效时自动匹配会停止。不要提交该文件，也不要把首次发现的任意设备自动设为目标。
+- 不要上传真实配网信息、云端密钥、设备存储转储、原始串口日志或带凭据的截图。手机配网模式会开启临时开放热点，请在可信环境操作，完成后及时退出。
+- [构建输入清单](inputs-v0.6.1.json) 的 48 项相对路径以 `firmware19d/` 为根，与 v0.6.1 一致。[源码校验清单](SHA256SUMS.txt) 记录本次导入的 118 项源码及依赖，包含设备标识本地化后的配对工具和新增测试。字库及测试样本中的 `.bin` 文件不用于烧录。
+
+## 协作
+
+每项任务使用独立分支和工作树。开始前核对 Issue、路径、分支及负责范围。提交 PR 时标明验证证据、未验证项和所需的实板操作。切换终端时先同步远端并交接提交 SHA。合并和发布由项目负责人确认。
