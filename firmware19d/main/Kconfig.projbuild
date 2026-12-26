@@ -1,0 +1,9 @@
+menu "D1 first article"
+    config D1_ALLOW_LED_POWER
+        bool "Permit a manual LED power request on an authorized test board"
+        default n
+        help
+            Keep disabled until first light is explicitly authorized. Enabling
+            only unlocks the wired request. All electrical checks remain mandatory.
+            Never enable for octal-memory variants.
+endmenu

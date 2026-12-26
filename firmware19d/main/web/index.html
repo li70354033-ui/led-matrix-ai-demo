@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f4f1">
+<meta name="referrer" content="no-referrer">
+<title>点阵屏 · 本地控制</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f4f4f1;--ink:#1c2226;--gray:#647078;--line:#e3e6e5;--red:#dd381d;--green:#04775a;--r:21px}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+main,header{max-width:1080px;margin:auto;padding:0 30px}
+header,.row,.split,nav,button,.switch{display:flex;align-items:center;gap:10px}
+header,.split{justify-content:space-between}
+header{height:92px}
+.brand{font-weight:750;font-size:22px;letter-spacing:1px}
+.logo{background:var(--ink);border-radius:12px;padding:7px;display:grid;grid-template-columns:repeat(4,5px);gap:2px}
+.logo i{width:5px;height:5px;border-radius:50%;background:#ff6645}
+.logo i:nth-child(1),.logo i:nth-child(6),.logo i:nth-child(11),.logo i:nth-child(13),.logo i:nth-child(14),.logo i:nth-child(16){opacity:.18}
+small,.muted,p{color:var(--gray);font-size:13px}
+h1,h2,h3,p{margin:0}
+h2{font-size:19px;letter-spacing:.4px}
+h3{font-size:16px}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button,input,select{font:inherit;color:inherit;min-width:0;accent-color:var(--red)}
+button{appearance:none;justify-content:center;min-height:43px;white-space:nowrap;border:0;border-radius:12px;background:#f0f2f1;padding:9px 15px;font-weight:600;cursor:pointer}
+button:hover:not(:disabled){filter:brightness(.96)}
+button:active:not(:disabled){transform:scale(.98)}
+button:disabled{opacity:.44;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ff9166;outline-offset:2px}
+button.light{background:white;border:1px solid var(--line)}
+button.primary{background:var(--red);color:white;min-height:50px;letter-spacing:1px;font-size:16px}
+button.ink{background:var(--ink);color:white}
+button.icon{width:42px;padding:0}
+#pairButton{border-radius:30px;font-size:14px}
+#pairButton:before{content:"";width:8px;height:8px;border-radius:50%;background:#abadad}
+#pairButton.online{color:var(--green)}
+#pairButton.online:before{background:#09a476;box-shadow:0 0 0 4px #e1f7ef}
+[hidden]{display:none!important}
+main{display:grid;grid-template-columns:1.08fr 1fr;align-items:start;gap:24px;padding-bottom:40px}
+article,.box,dialog{background:white;border-radius:var(--r);border:1px solid #e2e3df;box-shadow:0 3px 10px #1c202405}
+article,.editor,.panel,.inside{padding:23px}
+article{position:sticky;top:22px}
+.preview{background:#14171a;box-shadow:inset 0 1px 0 #ffffff25,inset 0 0 0 3px #2c2e32,0 6px 16px #24211b15;border-radius:16px;padding:16px;margin:20px 0 14px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:3}
+#screen.drawing{touch-action:none;cursor:crosshair}
+#mode{color:#af361e;background:#fff1e9;padding:4px 10px;border-radius:8px;font-size:13px;font-weight:600}
+#togglePreview{background:none;font-size:13px;min-height:34px;padding:4px;color:var(--ink);gap:5px}
+#meta{font-variant-numeric:tabular-nums}
+#notice:empty{display:none}
+.warn,#notice{font-size:13px;color:#ac301b;background:#fff2ed;border-radius:12px;margin-top:12px;padding:10px 12px;overflow-wrap:anywhere}
+.stats{border-top:1px solid var(--line);margin-top:18px;padding-top:16px;display:grid;grid-template-columns:1fr 1fr 1fr}
+.stats div{display:grid;gap:3px}
+strong,output{font-variant-numeric:tabular-nums}
+.stats strong{font-weight:600;font-size:17px}
+#life{margin-top:15px}
+#setup{margin-top:14px;width:100%}
+#net .fields{min-width:0;grid-template-columns:minmax(0,1fr)}
+#ssid:not(:focus){-webkit-text-security:disc}
+.box{overflow:hidden}
+nav{border-bottom:1px solid var(--line);padding:0 16px}
+nav button{flex:1;background:none;color:var(--gray);height:60px;border-radius:0;position:relative;gap:8px}
+nav .on{color:var(--ink)}
+nav .on:after{content:"";position:absolute;height:3px;border-radius:4px;left:17%;right:17%;bottom:0;background:var(--red)}
+.editor,.panel,.inside,details[open] .fields{display:grid;gap:16px}
+.editor{min-height:182px;align-content:start}
+.panel{border-top:1px solid var(--line)}
+input:not([type=checkbox],[type=range],[type=file]),select{display:block;width:100%;padding:10px 12px;border:1px solid #dce0df;border-radius:11px;background:#f8f9f8;font-size:16px;min-height:44px}
+input#msg{font-size:23px;font-weight:600;letter-spacing:1px;padding:12px 14px}
+input[type=range]{margin:0;width:100%;min-height:31px;cursor:pointer}
+input[type=file]{width:100%;max-width:100%;font-size:13px}
+input::file-selector-button{border:0;border-radius:10px;padding:13px 14px;font:inherit;font-weight:600;margin-right:10px;background:#eef1f0;color:var(--ink)}
+.switch{cursor:pointer;gap:7px;flex:none}
+.switch input{appearance:none;background:#cbd0ce;width:39px;height:24px;border-radius:20px;padding:3px;margin:0;cursor:pointer;transition:background .15s}
+.switch input:checked{background:var(--red)}
+.switch input:before{content:"";display:block;height:18px;width:18px;background:white;border-radius:50%;box-shadow:0 2px 3px #0001;transition:transform .15s}
+.switch input:checked:before{transform:translateX(15px)}
+.switch input:disabled{opacity:.4;cursor:default}
+.grow,.range{flex:1;min-width:0}
+.range output{font-size:13px;color:var(--gray)}
+.row.wrap{flex-wrap:wrap}
+.group{display:flex;gap:3px;background:#eff1ef;padding:3px;border-radius:12px}
+.group button{background:none;color:var(--gray);font-size:14px;min-height:36px;padding:5px 11px}
+.group .on{background:white;box-shadow:0 1px 4px #10181216;color:var(--ink)}
+.action button{min-height:50px}
+#toast{position:fixed;pointer-events:none;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:#202526;color:white;border-radius:13px;padding:12px 19px;z-index:10}
+dialog{width:min(480px,94vw);border:none;max-height:90dvh;padding:0;color:var(--ink);overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#19232675}
+dialog[open] .inside{gap:14px}
+dialog p{overflow-wrap:anywhere}
+dialog label:not(.switch){display:grid;gap:6px;font-size:14px}
+dialog .split{gap:8px}
+summary{cursor:pointer;list-style:none;display:flex;align-items:center;font-weight:650;padding:13px 0}
+summary:after{content:"＋";margin-left:auto;font-size:19px}
+details[open] summary:after{content:"−"}
+details{border-top:1px solid var(--line)}
+details[open] .fields{gap:12px;padding-bottom:8px}
+.feedback{color:#a8301e;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}
+.feedback:empty{display:none}
+.success{color:var(--green)}
+@media(max-width:810px){
+main,header{max-width:540px;padding:0 14px}
+header{height:68px}
+main{grid-template-columns:minmax(0,1fr);gap:14px;padding-bottom:calc(25px + env(safe-area-inset-bottom))}
+article{position:static;padding:16px}
+.brand{font-size:19px}
+.editor,.panel,.inside{padding:16px;gap:12px}
+.editor{min-height:auto}
+.preview{padding:12px;margin:12px 0 8px}
+h2{font-size:17px}
+nav{padding:0 8px;gap:2px}
+nav button{height:49px;padding:6px}
+.stats{margin-top:8px;padding-top:10px}
+.stats strong{font-size:15px}
+#life{margin-top:8px}
+}
+@media(max-width:370px){body{font-size:14px}.row,.split{gap:7px}.group button,button{padding:8px 10px}.preview{padding:8px}.brand{gap:6px}.editor,.panel,article{padding:12px}}
+</style>
+<body>
+<header>
+<div class="brand row"><span class="logo" aria-hidden="true"></span>点阵屏</div>
+<div class="row"><button class="light" id="pairButton">本地配对</button>
+<button class="icon light" aria-label="设备与网络" id="settings"><svg viewBox="0 0 24 24"><path d="M4 7h5m5 0h6M4 17h9m5 0h2"/><circle cx="11.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button></div>
+</header>
+<main>
+<article>
+<div class="split"><div class="row"><h2>画面预览</h2><small>48 × 16</small></div><span id="mode">居中静止</span></div>
+<div class="preview"><canvas width="768" height="256" id="screen" aria-label="本地画面预览，48 列 16 行"></canvas></div>
+<div class="split"><small id="meta"></small><button id="togglePreview" hidden>暂停预览</button></div>
+<div role="alert" id="notice"></div>
+<div class="stats">
+<div><small>固件版本</small><strong id="ver">—</strong></div>
+<div><small>实测刷新率</small><strong id="hz">—</strong></div>
+<div><small>灯轨电流</small><strong id="ma">—</strong></div>
+</div>
+<p id="life">可离线编辑，配对后发送到设备。</p>
+<button id="setup" class="ink">联网设置 · Wi-Fi 与巴法云</button>
+</article>
+<section class="box">
+<nav aria-label="编辑方式">
+<button class="on" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M5 8V5h14v3M12 5v14m-4 0h8"/></svg>文字</button>
+<button aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 4-4 3 3 5-6 5 6"/></svg>图片</button>
+<button aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 16 12-12a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1zM14 6l4 4"/></svg>手绘</button>
+</nav>
+<div class="editor">
+<div class="split"><label for="msg">显示文字</label><small id="count"></small></div>
+<input id="msg" value="欢迎" placeholder="输入一行文字" autocomplete="off" spellcheck="false">
+<div class="row"><select id="face" class="grow" aria-label="字体"><option value="">点阵字体 · Matrix 16</option><option value="sans-serif">系统无衬线</option><option value="serif">系统衬线</option><option value="monospace">系统等宽</option></select>
+<label class="switch"><input id="bold" type="checkbox">加粗</label></div>
+</div>
+<div class="editor" hidden>
+<input id="picture" type="file" accept="image/*" aria-label="选择本地图片">
+<select id="fit" aria-label="图片缩放"><option value="aspect">高度 16 点，保留比例</option><option value="screen">拉伸至 48 × 16</option></select>
+<label class="range"><span class="split">明暗阈值<output id="num">128</output></span><input type="range" id="threshold" min="0" max="255" value="128"></label>
+<div class="split"><label class="switch"><input id="dither" type="checkbox">抖动</label><label class="switch"><input id="invert" type="checkbox">反色</label></div>
+</div>
+<div class="editor" hidden>
+<p>在预览区点按或拖动。按住亮点开始擦除。</p>
+<div class="row"><button class="grow" id="undo">撤销</button><button class="grow" id="reverse">反色</button><button class="grow" id="clear">清空</button></div>
+<label class="switch"><input type="checkbox" id="live">实时发送</label>
+</div>
+<div class="panel">
+<div class="split"><h3>播放设置</h3><label class="switch" id="forceLine">短内容滚动<input id="force" type="checkbox"></label></div>
+<div class="split" id="dirLine">
+<div class="group" aria-label="滚动方向"><button class="on" aria-pressed="true" id="left">向左</button><button aria-pressed="false" id="right">向右</button></div>
+<label class="range"><span class="split">速度<output id="speedVal">60 列/秒</output></span><input type="range" id="speed" min="30" max="120" value="60"></label>
+</div>
+<label class="range"><span class="split">设备亮度<output id="brightVal">—</output></span><input id="bright" type="range" min="0" max="8" value="0" disabled></label>
+<div class="row action">
+<button id="pause" disabled>暂停设备</button>
+<button class="primary grow" id="send"><svg viewBox="0 0 24 24"><path d="M3 10 21 3l-7 18-3-8zM11 13 21 3"/></svg>发送到屏幕</button>
+</div>
+</div>
+</section>
+</main>
+<div id="toast" role="status" hidden></div>
+<dialog id="pair" aria-labelledby="pt"><div class="inside">
+<div class="split"><h2 id="pt">本地配对</h2><button class="icon close" aria-label="关闭配对">✕</button></div>
+<p>请核对已连接 LED-Demo-XXXX 专属热点。用手机相机扫描电脑配对窗口右侧二维码，复制纯文本到下方。请勿搜索或转发。热点开放 5 分钟，长按侧键 3 秒可重开。</p>
+<label>网页密钥<input id="key" type="password" autocomplete="off" placeholder="粘贴 32 位网页密钥" spellcheck="false" autocapitalize="none" maxlength="32"></label>
+<div id="pairErr" class="feedback" role="alert"></div>
+<button class="primary" id="connect">连接设备</button>
+</div></dialog>
+<dialog id="device" aria-labelledby="dt"><div class="inside">
+<div class="split"><h2 id="dt">设备与网络</h2><button class="icon close" aria-label="关闭设置">✕</button></div>
+<p id="info">未配对</p>
+<button id="auth" class="ink">本地配对</button>
+<details id="net"><summary>Wi-Fi 与巴法云</summary><div class="fields">
+<p>输入路由器的 2.4 GHz 网络信息，勿填点阵屏热点。热点模式下暂时断开云端，网络配置成功后自动切换。</p>
+<label>Wi-Fi 名称<input id="ssid" placeholder="请输入完整路由器名称" autocomplete="off" maxlength="32" spellcheck="false" autocapitalize="none" autocorrect="off"></label>
+<label>Wi-Fi 密码<input id="pass" type="password" autocomplete="off" maxlength="64" placeholder="至少 8 个字符" autocapitalize="none" spellcheck="false"></label>
+<label class="switch"><input id="useCloud" type="checkbox">启用巴法云</label>
+<div id="cloudFields" class="fields" hidden>
+<p>在巴法云 MQTT 设备云查看实例域名和连接密钥。使用 appID、secretKey，请勿填写账号私钥。设备使用 TLS 9503。</p>
+<label>服务器域名<input id="host" autocomplete="off" placeholder="实例域名，不含协议和端口" spellcheck="false" inputmode="url" autocapitalize="none" autocorrect="off"></label>
+<label>应用 ID · appID<input id="appid" type="password" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+<label>连接密钥 · secretKey<input id="secret" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>本屏主题<input id="topic" placeholder="例如 LED001，区分大小写" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off"></label>
+</div>
+<label class="switch"><input id="reveal" type="checkbox">临时显示网络名称、密码及应用凭据</label>
+<button id="save" class="ink">保存并尝试联网</button>
+<div class="feedback" id="netErr" role="status"></div>
+<p>提交后热点会断开。若 30 秒内 Wi-Fi 连接失败，请重新连接热点。仅提交 Wi-Fi 将清除原有云绑定。</p>
+<button id="sta">使用已保存网络，退出热点</button>
+<button id="cloud">恢复接收云端内容</button>
+</div></details>
+<details id="ot"><summary>固件升级</summary><div class="fields">
+<p id="otaInfo"></p>
+<p>只选 led_matrix_demo.bin 应用镜像。用 USB 执行 <code>ota arm &lt;sha256&gt;</code> 后在 3 分钟内提交。升级时须稳定供电、灯轨关闭。</p>
+<input id="app" type="file" accept=".bin" aria-label="选择应用固件">
+<p id="version"></p>
+<button id="upgrade" class="ink" disabled>上传并重启</button>
+<div class="feedback" id="otaErr" role="status"></div>
+</div></details>
+</div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), all=q=>[...document.querySelectorAll(q)];
+const put=(id,s)=>$(id).textContent=s,show=(id,on)=>$(id).hidden=!on;
+const enc=new TextEncoder(), bytes=s=>enc.encode(s).length, val=id=>$(id).value;
+const fail=s=>{throw Error(s)}, note=(id,msg='',good=false)=>{
+ put(id,msg);$(id).classList.toggle('success',good)
+};
+let timer;
+function toast(s){
+ clearTimeout(timer);put('toast',s);show('toast',true);
+ timer=setTimeout(()=>show('toast',false),3700)
+}
+for(let i=0;i<16;i++)document.querySelector('.logo').append(document.createElement('i'));
+const tabs=all('nav button'), editors=all('.editor'), screenEl=$('screen'), ctx=screenEl.getContext('2d');
+let tab=0,right=false,font,picture,scene,begin=0,frozen=null,lastStep;
+let drawing=new Uint8Array(768),historyStack=[],pen=null;
+const force=()=>tab!==2&&$('force').checked;
+const moving=()=>scene&&(scene.w>48||force());
+function bitmap(w){
+ if(!Number.isInteger(w)||w<1||w>4096)fail('画面最多 4096 列，请缩短内容或更改缩放方式。');
+ return {w,b:new Uint8Array(16*w)}
+}
+function packed({w,b}){
+ const stride=Math.ceil(w/8), out=new Uint8Array(16*stride);
+ for(let y=0;y<16;y++)for(let x=0;x<w;x++)
+  if(b[y*w+x])out[y*stride+(x>>3)]|=128>>(x&7);
+ return out
+}
+function viewport(img,step){
+ const {w,b}=img, out=bitmap(48);
+ const small=w<=48, margin=small?(48-w)>>1:0, period=w+16+(small?47:0);
+ const offset=(right?-step:step)-margin;
+ for(let x=0;x<48;x++){
+  const k=((x+offset)%period+period)%period;
+  if(k<w)for(let y=0;y<16;y++)out.b[y*48+x]=b[y*w+k]
+ }
+ return out
+}
+function paint(bits){
+ ctx.clearRect(0,0,768,256);
+ for(let on=0;on<2;on++){
+  ctx.fillStyle=on?'#ff5d43':'#2c3237';
+  ctx.shadowBlur=on?9:0;ctx.shadowColor='#ff342cd0';
+  ctx.beginPath();
+  for(let i=0;i<768;i++)if(bits[i]===on){
+   const x=(i%48)*16+8,y=(i/48|0)*16+8;
+   ctx.moveTo(x+5.6,y);ctx.arc(x,y,on?5.6:5.2,0,Math.PI*2)
+  }
+  ctx.fill()
+ }
+ ctx.shadowBlur=0
+}
+function tick(t){
+ if(moving()&&frozen===null&&t>=begin){
+  const step=Math.floor((t-begin)*Number(val('speed'))/1000);
+  if(step!==lastStep){paint(viewport(scene,step).b);lastStep=step}
+ }
+ requestAnimationFrame(tick)
+}
+function matrix(text){
+ if(!font)fail('正在读取设备字库…');
+ if(bytes(text)>1024)fail('点阵文字最多 1024 字节。');
+ const rows=[];
+ let w=0;
+ for(const letter of text){
+  const cp=letter.codePointAt(0);
+  let lo=0,hi=7016;
+  while(lo<hi){
+   const mid=(lo+hi)>>1, c=font.getUint16(mid*35);
+   if(c<cp)lo=mid+1;else hi=mid
+  }
+  const p=lo*35;
+  if(lo===7016||font.getUint16(p)!==cp)fail('字库缺少「'+letter+'」，可切换系统字体。');
+  const width=font.getUint8(p+2);
+  if(width!==8&&width!==16)fail('字库数据异常。');
+  rows.push({p,width,x:w});w+=width
+ }
+ const img=bitmap(w);
+ for(const {p,width,x} of rows)for(let y=0;y<16;y++){
+  const word=font.getUint16(p+3+2*y);
+  for(let i=0;i<width;i++)if(word&(32768>>i)){
+   img.b[y*w+x+i]=1;
+   if($('bold').checked&&i+1<width)img.b[y*w+x+i+1]=1
+  }
+ }
+ return img
+}
+function pixels(c,threshold,dither=false,invert=false){
+ const img=bitmap(c.canvas.width),{w,b}=img;
+ const raw=c.getImageData(0,0,w,16).data, luma=new Float32Array(b.length);
+ for(let i=0;i<b.length;i++){
+  const j=i*4;luma[i]=(299*raw[j]+587*raw[j+1]+114*raw[j+2])/1000
+ }
+ for(let i=0;i<b.length;i++){
+  const bit=+(luma[i]>threshold);
+  b[i]=bit^(+invert);
+  if(dither){
+   const e=(luma[i]-bit*255)/16,x=i%w;
+   if(x+1<w)luma[i+1]+=7*e;
+   if(i+w<b.length){
+    if(x)luma[i+w-1]+=3*e;
+    luma[i+w]+=5*e;
+    if(x+1<w)luma[i+w+1]+=e
+   }
+  }
+ }
+ return img
+}
+function surface(w){
+ if(w>4096||w<1)fail('最多 4096 列，请缩短内容或更改缩放方式。');
+ const el=document.createElement('canvas');
+ el.width=w;el.height=16;
+ const c=el.getContext('2d');
+ c.fillStyle='black';c.fillRect(0,0,w,16);
+ return c
+}
+function textImage(){
+ const text=val('msg');
+ if(!text.trim())fail('请输入非空文字。');
+ if(/[\0-\x1f\x7f-\x9f\u2028\u2029]/u.test(text))fail('仅支持单行文字。');
+ if(!val('face'))return matrix(text);
+ const face=($('bold').checked?'bold ':'')+'14px '+val('face');
+ const ruler=surface(1);ruler.font=face;
+ const w=Math.max(1,Math.ceil(ruler.measureText(text).width)), c=surface(w);
+ c.font=face;c.fillStyle='white';c.textBaseline='middle';c.fillText(text,0,8);
+ return pixels(c,128)
+}
+function photo(){
+ if(!picture)fail('请选择一张本地图片。原图只在手机上处理。');
+ const c=surface(val('fit')==='screen'?48:Math.max(1,Math.round(picture.width*16/picture.height)));
+ c.imageSmoothingQuality='high';c.drawImage(picture,0,0,c.canvas.width,16);
+ return pixels(c,+val('threshold'),$('dither').checked,$('invert').checked)
+}
+let sending=false;
+function refresh(){
+ put('count',bytes(val('msg'))+(val('face')?' 字节':' / 1024 字节 · 本地位图最多 4096 列'));
+ put('num',val('threshold'));put('speedVal',val('speed')+' 列/秒');
+ try{
+  scene=tab===0?textImage():tab===1?photo():{w:48,b:drawing};
+  put('notice','')
+ }catch(e){scene=null;put('notice',e.message)}
+ $('send').disabled=!scene||sending;
+ $('undo').disabled=!historyStack.length;
+ frozen=null;begin=performance.now();lastStep=0;
+ paint(scene?viewport(scene,0).b:new Uint8Array(768));
+ put('mode',!scene?'等待内容':moving()?right?'向右滚动':'向左滚动':'居中静止');
+ put('meta',scene?scene.w+' 列 · '+scene.b.reduce((s,v)=>s+v,0)+' 个亮点':'48 × 16 点阵');
+ show('togglePreview',moving());put('togglePreview','暂停预览');
+ show('forceLine',tab!==2&&(!scene||scene.w<=48));show('dirLine',!!moving());
+ $('left').classList.toggle('on',!right);$('right').classList.toggle('on',right);
+ $('left').setAttribute('aria-pressed',!right);$('right').setAttribute('aria-pressed',right)
+}
+$('togglePreview').onclick=()=>{
+ const now=performance.now();
+ if(frozen===null)frozen=now;
+ else{begin+=now-frozen;frozen=null}
+ put('togglePreview',frozen===null?'暂停预览':'继续预览')
+};
+tabs.forEach((button,i)=>button.onclick=()=>{
+ tab=i;pen=null;stopLive();
+ tabs.forEach((el,k)=>{
+  editors[k].hidden=k!==i;el.classList.toggle('on',k===i);el.setAttribute('aria-pressed',k===i)
+ });
+ screenEl.classList.toggle('drawing',i===2);
+ refresh()
+});
+for(const id of ['msg','face','bold','threshold','dither','invert','fit','speed','force'])$(id).oninput=refresh;
+$('left').onclick=()=>{right=false;refresh()};
+$('right').onclick=()=>{right=true;refresh()};
+$('picture').onchange=async()=>{
+ const file=$('picture').files[0];picture=null;refresh();
+ if(!file)return;
+ const url=URL.createObjectURL(file);
+ try{
+  const pic=new Image();
+  pic.src=url;await pic.decode();
+  if(file===$('picture').files[0]){picture=pic;if(tab===1)refresh()}
+ }catch{if(tab===1)put('notice','图片读取失败，请换一张。')}
+ finally{URL.revokeObjectURL(url)}
+};
+async function readFont(){
+ try{
+  const r=await fetch('/matrix16.bin',{cache:'no-store',redirect:'error'});
+  if(!r.ok)fail();
+  const buf=await r.arrayBuffer();
+  if(buf.byteLength!==245560)fail();
+  font=new DataView(buf);
+  if(!tab&&!val('face'))refresh()
+ }catch{
+  if(!tab&&!val('face'))put('notice','点阵字库未加载，请刷新或选用系统字体。')
+ }
+}
+function record(){
+ if(historyStack.length===30)historyStack.shift();
+ historyStack.push(drawing.slice())
+}
+function drawChange(){
+ refresh();if($('live').checked)queueLive()
+}
+$('reverse').onclick=()=>{record();drawing=drawing.map(n=>1-n);drawChange()};
+$('clear').onclick=()=>{record();drawing.fill(0);drawChange()};
+$('undo').onclick=()=>{if(historyStack.length){drawing=historyStack.pop();drawChange()}};
+function penPoint(e){
+ const r=screenEl.getBoundingClientRect();
+ return [Math.min(47,Math.max(0,Math.floor(48*(e.clientX-r.left)/r.width))),
+ Math.min(15,Math.max(0,Math.floor(16*(e.clientY-r.top)/r.height)))]
+}
+screenEl.onpointerdown=e=>{
+ if(tab!==2||pen||e.button!==0)return;
+ record();screenEl.setPointerCapture(e.pointerId);
+ const [x,y]=penPoint(e);
+ pen={x,y,id:e.pointerId,value:1-drawing[y*48+x]};
+ drawing[y*48+x]=pen.value;drawChange()
+};
+screenEl.onpointermove=e=>{
+ if(!pen||e.pointerId!==pen.id)return;
+ const [x,y]=penPoint(e),dx=x-pen.x,dy=y-pen.y,n=Math.max(Math.abs(dx),Math.abs(dy));
+ if(!n)return;
+ for(let i=1;i<=n;i++)drawing[Math.round(pen.y+i*dy/n)*48+Math.round(pen.x+i*dx/n)]=pen.value;
+ pen.x=x;pen.y=y;drawChange()
+};
+screenEl.onlostpointercapture=()=>pen=null;
+let key='',online=false,statusData={},inPoll=false,expires;
+let liveTimer=0,lastLive=-100,liveBusy=false,dirty=false;
+function stopLive(){
+ clearTimeout(liveTimer);liveTimer=0;dirty=false;$('live').checked=false
+}
+function queueLive(){
+ dirty=true;
+ if(liveTimer||liveBusy)return;
+ liveTimer=setTimeout(async()=>{
+  liveTimer=0;
+  if(!dirty||!online||tab!==2||!$('live').checked)return;
+  dirty=false;liveBusy=true;lastLive=performance.now();
+  try{await api('frame',packed({w:48,b:drawing}),'application/octet-stream')}
+  catch(e){stopLive();toast(e.message)}
+  finally{liveBusy=false;if(dirty)queueLive()}
+ },Math.max(0,Math.ceil(lastLive+51-performance.now())))
+}
+function reveal(on){
+ $('reveal').checked=on;
+ $('ssid').style.webkitTextSecurity=on?'none':'';
+ for(const id of ['pass','secret','appid'])$(id).type=on?'text':'password'
+}
+$('reveal').onchange=()=>reveal($('reveal').checked);
+function closeSecrets(){
+ reveal(false);
+ for(const id of ['key','ssid','pass','secret','appid','topic','host'])$(id).value=''
+}
+function forget(){
+ clearTimeout(expires);key='';online=changing=false;statusData={};stopLive();closeSecrets();updateStatus()
+}
+let pairingForSetup=false;
+function startPair(setup=false){
+ pairingForSetup=setup;
+ $('device').close();
+ note('pairErr');$('key').value='';
+ if(!$('pair').open)$('pair').showModal()
+}
+function ready(){
+ if(!key){startPair();return false}
+ if(!online){toast('设备连接中断，请重连后重试。');return false}
+ return true
+}
+const errors={unauthorized:'配对密钥无效或已过期。',forbidden:'没有操作权限。',busy:'设备正忙，请稍后重试。',
+ first_light_locked:'设备尚未获准点灯。',usb_grant_required:'请先通过 USB 授权升级。',digest_mismatch:'镜像与 USB 授权的摘要不符。',
+ invalid_config_or_busy:'配置未被接受。请核对网络参数或稍后再试。',ota_unavailable:'暂时无法升级，请检查供电及灯轨。',
+ wrong_project_chip_or_version:'项目、芯片或版本不符合要求。',ota_interrupted:'升级中断，请检查供电和热点。',invalid_image:'固件校验失败，请检查文件。'};
+async function api(path,body,content='text/plain;charset=UTF-8',session=key){
+ if(!session)fail('请先配对设备。');
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),path==='ota'?125000:6500);
+ const headers={Authorization:'Bearer '+session};
+ if(body!==undefined)headers['Content-Type']=content;
+ try{
+  const r=await fetch('/api/'+path,{method:body===undefined?'GET':'POST',body,headers,signal:ctrl.signal,
+   credentials:'omit',redirect:'error',cache:'no-store',mode:'same-origin'});
+  if(r.status===401){if(key===session)forget();fail(errors.unauthorized)}
+  const j=await r.json();
+  if(!r.ok||j.ok!==true)fail(errors[j.err]||'设备未接受请求，请核对参数和授权状态。');
+  return j.data||j
+ }catch(e){
+  if(key===session&&(e.name==='AbortError'||e instanceof TypeError||e instanceof SyntaxError))forget();
+  if(e.name==='AbortError')fail('设备响应超时，请确认连接和实际状态。');
+  if(e instanceof TypeError||e instanceof SyntaxError)fail('设备未响应，请检查专属热点。');
+  throw e
+ }finally{clearTimeout(timer)}
+}
+function updateStatus(){
+ const s=online?statusData:{},d=s.display||{},w=s.wifi||{},cloud=s.cloud||{};
+ const value=(n,u)=>Number.isFinite(n)?Math.round(n*10)/10+' '+u:'—';
+ put('pairButton',online?'已配对':key?'正在重连':'本地配对');
+ $('pairButton').classList.toggle('online',online);
+ put('ver',s.fw?'v'+s.fw:'—');put('hz',value(d.refresh_hz_meas,'Hz'));put('ma',value(s.i_led_ma,'mA'));
+ const source=({local:'本地',cloud:'巴法云',test:'测试',boot:'启动'})[s.source]||'设备';
+ put('life',!online?(key?'连接中断，正在重试…':'可离线编辑，配对后发送到设备。'):
+  source+'内容 · '+(s.fault_latched?'故障锁定':s.first_light_locked?'首灯锁定':s.ledpwr?'灯轨已开启':'灯轨关闭')+' · 预览仅代表逻辑画面');
+ put('auth',key?'断开本页配对':'本地配对');
+ put('info',!online?'配对后可配置网络和查看升级状态。':
+  'Wi-Fi '+(w.connected?'已联网':w.mode==='ap'?'热点模式':'未连接')+(w.reason?' · '+w.reason:'')+
+  '　巴法云 '+(cloud.connected?'已连接':!cloud.bound?'未绑定':({off:'未连接',offline:'离线',tls:'安全连接中',connecting:'连接中',auth:'认证中'})[cloud.state]||cloud.state||'未连接'));
+ $('pause').disabled=!online;
+ put('pause',d.paused?'继续设备':'暂停设备');
+ $('bright').disabled=!online||brightBusy;
+ if(!online)put('brightVal','—');
+ else if(!changing&&!brightBusy&&Number.isInteger(d.bright)){
+  $('bright').value=Math.min(d.bright,8);put('brightVal',d.bright>8?'自动 '+d.bright:d.bright+' / 8')
+ }
+ for(const id of ['save','sta','cloud'])$(id).disabled=!online||networkBusy;
+ updateOTA()
+}
+function acceptStatus(s){
+ if(!s.fw||!s.display)fail('设备状态不完整。');
+ statusData=s;online=true;updateStatus()
+}
+async function poll(){
+ if(!key||inPoll||updating||document.hidden)return;
+ const session=key;inPoll=true;
+ try{
+  const s=await api('status');
+  if(session===key)acceptStatus(s)
+ }catch{
+  if(session===key){online=false;stopLive();updateStatus()}
+ }finally{inPoll=false}
+}
+$('connect').onclick=async()=>{
+ const t=val('key').trim();
+ if(!/^[0-9a-f]{32}$/i.test(t))return note('pairErr','请输入完整的 32 位十六进制密钥。');
+ $('connect').disabled=true;note('pairErr','正在配对…',true);
+ try{
+  const s=await api('status',undefined,undefined,t);
+  if(!$('pair').open||t!==val('key').trim())return;
+  acceptStatus(s);key=t;clearTimeout(expires);expires=setTimeout(forget,300000);
+  updateStatus();$('pair').close();
+  if(pairingForSetup)openSetup();else toast('已配对，可发送内容。')
+ }catch(e){note('pairErr',e.message)}
+ finally{$('connect').disabled=false}
+};
+$('key').onkeydown=e=>{if(e.key==='Enter')$('connect').click()};
+$('pair').onclose=()=>{$('key').value=''};
+$('auth').onclick=()=>{if(key){forget();$('device').close();toast('已清除本页密钥。')}else startPair()};
+$('pairButton').onclick=()=>{if(key)$('device').showModal();else startPair()};
+$('settings').onclick=()=>$('device').showModal();
+function openSetup(){
+ note('netErr');$('net').open=true;$('ot').open=false;
+ $('useCloud').checked=true;show('cloudFields',true);
+ $('device').showModal();$('device').scrollTop=0
+}
+$('setup').onclick=()=>{if(online)openSetup();else startPair(true)};
+for(const el of all('.close'))el.onclick=()=>el.closest('dialog').close();
+$('device').onclose=()=>{closeSecrets();resetOTA()};
+window.addEventListener('pagehide',forget);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopLive();reveal(false)}else poll()});
+$('live').onchange=()=>{if(!$('live').checked||!ready())stopLive()};
+$('send').onclick=async()=>{
+ if(!scene||sending||!ready())return;
+ stopLive();sending=true;$('send').disabled=true;
+ const scroll=moving(),data=packed(scroll?scene:viewport(scene,0));
+ const route=scroll?'scroll?w='+scene.w+'&speed='+val('speed')+'&dir='+(right?'right':'left')+'&force='+(force()&&scene.w<=48?1:0):'frame';
+ try{
+  await api(route,data,'application/octet-stream');
+  toast('设备已接收画面。'+(statusData.ledpwr?'':'灯轨仍关闭。'));poll()
+ }catch(e){toast(e.message)}
+ finally{sending=false;$('send').disabled=!scene}
+};
+let changing=false,brightBusy=false;
+$('bright').oninput=()=>{changing=true;put('brightVal',val('bright')+' / 8')};
+$('bright').onchange=async()=>{
+ changing=false;
+ if(!ready()||brightBusy)return;
+ brightBusy=true;$('bright').disabled=true;
+ try{await api('cmd','bright '+val('bright'));statusData.display.bright=+val('bright')}
+ catch(e){toast(e.message)}
+ finally{brightBusy=false;updateStatus();poll()}
+};
+$('pause').onclick=async()=>{
+ if(!ready())return;
+ const paused=!!statusData.display.paused;$('pause').disabled=true;
+ try{await api('cmd',paused?'resume':'pause');statusData.display.paused=!paused}
+ catch(e){toast(e.message)}
+ finally{updateStatus();poll()}
+};
+let networkBusy=false;
+$('useCloud').onchange=()=>{
+ const on=$('useCloud').checked;
+ show('cloudFields',on);if(!on){$('secret').value='';$('appid').value=''}
+};
+async function netCommand(which){
+ if(!online||networkBusy)return;
+ note('netErr');networkBusy=true;updateStatus();stopLive();
+ try{
+  if(which==='save'){
+   const data={ssid:val('ssid'),password:val('pass'),host:'',appid:'',secret:'',topic:''};
+   if(!data.ssid||bytes(data.ssid)>32||/[\x00-\x1f\x7f]/.test(data.ssid))fail('Wi-Fi 名称应为 1～32 字节。');
+   if(data.ssid===statusData.wifi?.ap_ssid)fail('请填写 2.4 GHz 路由器名称，勿填本屏热点。');
+   if(!/^[ -~]{8,63}$|^[a-f0-9]{64}$/i.test(data.password))fail('密码须为 8～63 个可打印 ASCII 字符或 64 位十六进制密钥。');
+   if($('useCloud').checked){
+    for(const k of ['host','appid','secret','topic']){
+     data[k]=val(k).trim();
+     if(!data[k])fail('请填全巴法云四项信息。')
+     if(bytes(data[k])>(k==='host'||k==='secret'?96:64))fail('巴法云字段过长，请核对信息。')
+    }
+    data.host=data.host.toLowerCase();
+    if(!/^[a-z0-9]+$/i.test(data.topic))fail('主题仅限英文字母和数字。');
+    if(!/^[!-~]+$/.test(data.appid+data.secret))fail('应用 ID 和密钥不能包含空格或非 ASCII 字符。');
+    if(data.host.length>253||!/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*bemfa\.com$/.test(data.host))
+     fail('服务器仅限 bemfa.com 或其子域，不能含协议和端口。')
+   }else if(statusData.cloud?.bound&&!confirm('仅配置 Wi-Fi 会清除此屏现有的巴法云绑定，确认继续？'))return;
+   reveal(false);
+   const result=await api('config',new URLSearchParams(data).toString(),'application/x-www-form-urlencoded');
+   if(result.trial!==true)fail('设备未确认试连，请检查后重试。');
+   forget();
+   note('netErr','已提交试连，热点即将断开。若 30 秒未连上 Wi-Fi，请重新连接设备热点。'+
+    (data.topic?'侧面绿灯常亮后，在巴法云同名主题发送纯文字“欢迎”。':'本次仅配置 Wi-Fi。'),true)
+  }else{
+   if(which==='sta'&&!confirm('退出当前热点并切换到已保存的 Wi-Fi？本页将断开。'))return;
+   await api('cmd',which==='cloud'?'mode cloud':'wifi sta');
+   if(which==='sta')forget();
+   note('netErr',which==='cloud'?'已退出本地覆盖，等待云端新内容。':'切换请求已提交，热点即将断开。',true)
+  }
+ }catch(e){note('netErr',e.message)}
+ finally{networkBusy=false;updateStatus();poll();if($('netErr').textContent)$('netErr').scrollIntoView({block:'nearest'})}
+}
+for(const id of ['save','sta','cloud'])$(id).onclick=()=>netCommand(id);
+let appFile=null,updating=false;
+function resetOTA(){
+ appFile=null;$('app').value='';put('version','');updateOTA()
+}
+function updateOTA(){
+ const s=statusData;
+ const allowed=online&&s.ota_armed===true&&s.ota_allowed===true&&s.ledpwr===false;
+ put('otaInfo',!online?'请先配对。':!s.ota_armed?'等待 USB 授权':!allowed?'请确认灯轨关闭且供电可靠。':'升级已授权');
+ $('upgrade').disabled=!allowed||!appFile||updating;
+ $('app').disabled=updating
+}
+$('app').onchange=async()=>{
+ const file=$('app').files[0];
+ appFile=null;note('otaErr');put('version','');updateOTA();
+ if(!file)return;
+ try{
+  if(file.size<320||file.size>3145728)fail('应用文件大小不符合当前分区。');
+  const a=new Uint8Array(await file.slice(0,288).arrayBuffer()),dv=new DataView(a.buffer);
+  const str=i=>new TextDecoder().decode(a.slice(i,i+32)).split('\0')[0];
+  if(a[0]!==233||a[1]<1||a[1]>16||dv.getUint16(12,true)!==9||dv.getUint32(32,true)!==0xabcd5432||str(80)!=='led_matrix_demo')
+   fail('请选本项目的 ESP32-S3 应用镜像，不接受首刷合并包。');
+  if($('app').files[0]!==file)return;
+  const v=str(48);
+  if(!/^\d+\.\d+\.\d+$/.test(v)||v.split('.').some(n=>+n>65535))fail('镜像版本号异常。');
+  const rank=s=>s.split('.').reduce((a,b)=>a*65536+Number(b),0);
+  if(!online||!(rank(v)>rank(statusData.fw)))fail('请先配对，并选择比设备版本更高的应用镜像。');
+  appFile=file;put('version','候选版本 v'+v+' · '+file.size+' 字节');updateOTA()
+ }catch(e){note('otaErr',e.message)}
+};
+$('upgrade').onclick=async()=>{
+ if($('upgrade').disabled||!confirm('已核实来源和应用摘要，确定上传并重启？请保持供电。'))return;
+ const file=appFile;
+ updating=true;updateOTA();stopLive();note('otaErr','正在上传，请勿断电…',true);
+ try{
+  await api('ota',file,'application/octet-stream');
+  forget();
+  note('otaErr','设备已接收，重启后重新配对，核对实际固件版本。',true)
+ }catch(e){note('otaErr',e.message)}
+ finally{updating=false;resetOTA();poll()}
+};
+refresh();readFont();requestAnimationFrame(tick);updateStatus();
+setInterval(poll,2000)
+</script>
+</body></html>

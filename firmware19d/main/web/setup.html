@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>D1 · 点阵屏设置</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#f4f3ee;color:#232720;font:16px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:510px;margin:auto;padding:18px 14px 30px}
+header,.row,.pair,.net,.brand,.heading{display:flex;align-items:center;gap:10px}
+header,.row,.net{justify-content:space-between}
+header{padding:0 4px;margin-bottom:15px}
+.brand{font:700 16px ui-monospace,monospace;letter-spacing:.05em}
+.mark{width:27px;height:27px;background:radial-gradient(circle,#ed5626 2.8px,transparent 3.1px) 0 0/9px 9px}
+.tag{font-size:12px;font-weight:600;color:#61695c}
+section{padding:clamp(13px,4.6vw,22px);background:#fffefa;border:1px solid #dcddd4;border-radius:22px}
+h1{font-size:23px;line-height:1.38;margin:0 0 7px}
+p{margin:7px 0 13px}
+small,footer,.sub{display:block;font-size:14px;color:#61695b}
+footer{font-size:13px;text-align:center;line-height:1.8;margin:15px 0 0}
+code{font:14px ui-monospace,monospace}
+button,input,textarea{font:inherit;color:inherit;min-width:0;border:0;border-radius:12px}
+button,input{min-height:46px}
+button{cursor:pointer;padding:9px 13px;font-weight:630;background:#efefe9;touch-action:manipulation}
+button:disabled{opacity:.52;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #c95028;outline-offset:2px}
+.action,.wide{display:block;width:100%;margin-top:12px}
+.action{background:#253125;color:white;min-height:50px}
+.light{background:none;font-size:14px;padding:5px;color:#40503c}
+.entry{display:flex;gap:12px;width:100%;align-items:center;text-align:left;line-height:1.45;padding:13px;background:#f3f3ed;margin:10px 0}
+.entry:after{content:"›";font:22px Arial;color:#6c7669}
+.entry span{flex:1}.entry small{font-size:13px;font-weight:400;margin-top:2px}
+.entry svg{width:38px;height:38px;padding:8px;border-radius:12px;background:#fffefa;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#nearTab{background:#ffe6d8;margin-top:17px}
+#nearTab svg{background:#ff754a}
+.notice,.risk,#error:not(:empty),#receipt:not(:empty){border-radius:12px;font-size:14px;padding:11px 13px;margin:13px 0}
+.notice,#receipt:not(:empty){background:#edf3e9;color:#273f27}
+.risk,#error:not(:empty),#receipt.bad:not(:empty){background:#fff0e6;color:#873610}
+#syncNote:not(:empty){text-align:center;margin-top:8px}
+#sync{margin-top:16px}
+.heading{margin-bottom:13px}.heading h1{margin:0;font-size:21px}
+#back{padding:6px 12px;font-size:15px;min-height:40px}
+.error{color:#a8370f;font-size:14px;display:block;overflow-wrap:anywhere;margin-top:6px}
+.error:empty{display:none}
+input,textarea{display:block;border:1px solid #c7cbc1;padding:10px 12px;background:#fff;width:100%}
+textarea{resize:vertical;min-height:66px;line-height:1.42}
+label{font-size:15px;font-weight:600;display:block;margin:14px 0 6px}
+.pair button,.net small{flex:none}
+input[type=checkbox]{min-height:0;width:20px;height:20px;flex:none;accent-color:#33492f;margin:0}
+details{margin:12px 0}summary{cursor:pointer;font-size:14px;padding:4px 0;color:#40503c}
+#nets{max-height:185px;overflow-y:auto;border-top:1px solid #d7dbd2}
+.net{text-align:left;background:transparent;border-radius:0;border-bottom:1px solid #e5e8e1;width:100%;padding:10px 6px;font-weight:500}
+.net bdi{overflow-wrap:anywhere;white-space:pre-wrap}
+.net[aria-pressed=true]{background:#e8efe4}
+#cloudChoice,.motion label{display:flex;align-items:center;gap:8px;min-height:40px}
+#cloudChoice{margin-top:12px}
+.pixels{background:#211f1d;padding:0 12px 12px;border-radius:14px;color:#f5f0e8;position:sticky;top:4px;z-index:1}
+.pixels .row{min-height:40px;line-height:1.24;font-size:13px}
+.pixels button{color:#ffd3bd;min-height:40px;font-size:13px;white-space:nowrap;padding:0}
+canvas{display:block;width:100%;height:auto;aspect-ratio:3}
+#counter,.meter output{font:600 13px/1.5 ui-monospace,Consolas,monospace}
+#counter{color:#606956}#counter.over,#warning{color:#993407}
+#compose label{margin:0;font-size:14px}#compose small{font-size:13px}
+.legend{margin:13px 0 5px}.suggest{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0 4px}
+.suggest button{font-size:13px;min-height:37px;padding:5px 8px;border-radius:9px}
+.suggest .light{margin-left:auto}
+#warning:not(:empty),#editorMsg{margin-top:6px}
+.meter{margin-top:13px}.meter output{color:#444f3c;font-size:14px}
+input[type=range]{padding:0;margin:0;display:block;height:34px;min-height:34px;width:100%;accent-color:#e55728;cursor:pointer}
+.motion{display:flex;gap:6px;align-items:center;justify-content:space-between;margin:4px 0 10px;flex-wrap:wrap}
+.segment,.actions{display:grid;gap:5px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.segment{background:#efefe9;border-radius:13px;padding:4px;min-width:46%;gap:1px}
+.segment button{font-size:14px;min-height:38px;background:transparent;padding:6px}
+.segment [aria-pressed=true]{background:#fff;color:#283b22;box-shadow:0 2px 6px #14363312}
+.actions{grid-template-columns:2fr 3fr;gap:8px;margin-top:12px}
+.actions button{font-size:15px;padding:7px 3px;margin:0}
+#restore,#retryPlay{width:100%;margin-top:6px}
+ol{padding-left:20px}li{margin:8px 0}
+@media(max-width:354px){main{padding:12px 10px}.motion{gap:3px}.segment{min-width:50%}.segment button{padding:2px}.suggest{gap:4px}.suggest button{padding:3px 6px}.row{gap:5px}.entry{padding:11px;gap:10px}}
+@media(max-height:540px){.pixels{position:static}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="brand"><i class="mark" aria-hidden="true"></i>D1 / MATRIX</span><span class="tag">本地设置</span></header>
+<noscript>请保持连接 D1 热点，在浏览器打开 http://192.168.4.1 并允许 JavaScript。</noscript>
+<section id="start">
+<h1>连接点阵屏</h1>
+<p id="joining" role="status">正在打开设置…</p>
+<button class="action" id="claim" hidden>重新连接</button>
+</section>
+<section id="settings" hidden>
+<div id="home">
+<h1>点阵屏设置</h1>
+<small>已连接临时热点，提示无互联网时请保持连接。</small>
+<button id="nearTab" class="entry" aria-controls="compose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V4h16v3M12 4v16m-4 0h8"/></svg><span>文字与亮度<small>内容、亮度和滚动速度</small></span></button>
+<button id="wifiTab" class="entry" aria-controls="router"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8q10-9 20 0M5 12q7-7 14 0m-11 4q4-4 8 0"/><circle cx="12" cy="19" r="1"/></svg><span>Wi-Fi<small id="wifiState">选择 2.4 GHz 网络</small></span></button>
+<button id="cloudTab" class="entry" aria-controls="cloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a5 5 0 0 1 0-10 6.5 6.5 0 0 1 12.5 1 4.6 4.6 0 0 1 0 9Z"/></svg><span>云平台<small id="cloudState">巴法云 MQTT</small></span></button>
+<div class="notice" hidden id="reason"></div>
+<button id="sync" class="wide">用手机校时</button>
+<small id="syncNote" role="status"></small>
+<button class="action" id="exit">完成并退出</button>
+<p class="risk">当前热点开放且未加密，附近的人也可能接入。请在可信环境中操作，结束后立即退出。</p>
+<small>设置期间暂停接收云消息。5 分钟无操作或累计 10 分钟后热点自动关闭。</small>
+</div>
+<div class="heading" id="heading" hidden><button id="back">‹ 返回</button><h1 id="title"></h1></div>
+<div id="compose" hidden>
+ <div class="pixels">
+  <div class="row"><span id="previewLabel">手机预览</span>
+  <button id="freeze" class="light" hidden>暂停预览</button></div>
+  <canvas id="screen" width="576" height="192" role="img" aria-label="48 列 16 行点阵文字预览"></canvas>
+ </div>
+ <div class="row legend"><label for="message">显示文字</label><span id="counter">0 / 1024 字节</span></div>
+ <textarea id="message" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入一行文字，留空只调设置"></textarea>
+ <small id="warning" aria-live="polite"></small>
+ <div class="suggest"><button id="sample">欢迎</button><button id="longSample">欢迎您进入AI时代</button><button id="clearText" class="light">清空</button></div>
+ <small id="loading" role="status"></small>
+ <button id="retryPlay" hidden>重新读取</button>
+ <div class="meter">
+  <div class="row"><label for="bright">屏幕亮度</label><output id="level" for="bright">8 / 8</output></div>
+  <input id="bright" type="range" min="1" max="8" step="1" value="8">
+  <div class="row"><label for="speed">滚动速度</label><output id="rate" for="speed">30 列/秒</output></div>
+  <input id="speed" type="range" min="30" max="120" step="1" value="30">
+ </div>
+ <div class="motion">
+  <div class="segment" role="group" aria-label="滚动方向">
+   <button id="left" aria-pressed="true">向左</button>
+   <button id="right" aria-pressed="false">向右</button>
+  </div>
+  <label><input type="checkbox" id="force">短文也滚动</label>
+ </div>
+ <small id="editorMsg"></small>
+ <div class="actions"><button id="preview">屏上预览</button><button id="publish" class="action">保存并退出</button></div>
+ <div id="receipt" role="status"></div>
+ <button id="restore" class="light" hidden>结束预览，返回热点信息</button>
+</div>
+<div id="router" hidden>
+<p class="risk">热点未加密，附近的人可能读取密码或私钥。请在可信环境操作，或用 USB 设置。</p>
+<div id="network">
+<small>支持 2.4 GHz WPA2 个人网络。</small>
+<div class="notice" hidden id="reason"></div>
+<div class="row"><small id="scanState" role="status"></small><button class="light" id="scan">刷新列表</button></div>
+<div id="nets"></div>
+<label for="ssid">网络名称</label>
+<input id="ssid" autocomplete="off" placeholder="选择上方网络，或输入隐藏网络名" spellcheck="false" autocapitalize="off">
+<span class="error" role="alert" id="ssidErr"></span>
+<label for="password">Wi-Fi 密码</label>
+<div class="pair">
+<input id="password" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="请输入路由器的密码">
+<button id="reveal" aria-pressed="false">显示</button>
+</div>
+<span class="error" role="alert" id="passwordErr"></span>
+<label id="cloudChoice"><input type="checkbox" id="bind"><span id="choice">设置巴法云账号（可选）</span></label>
+<small id="bound">只换网络时，请留空。</small>
+</div>
+<div id="cloud" hidden>
+<small id="cloudMode"></small>
+<label for="uid">巴法云私钥 UID</label>
+<input id="uid" type="password" placeholder="粘贴 32 位 UID" autocomplete="new-password" autocapitalize="off" spellcheck="false">
+<span class="error" role="alert" id="uidErr"></span>
+<label for="topic">MQTT 主题</label><input id="topic" value="LED001" autocomplete="off" autocapitalize="off" spellcheck="false">
+<span class="error" role="alert" id="topicErr"></span>
+<details id="advanced">
+<summary>服务器设置</summary>
+<label for="host">MQTT 实例域名</label><input id="host" value="bemfa.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+<span class="error" role="alert" id="hostErr"></span>
+</details>
+<small>请核对示例主题和域名。订阅成功后才会更新绑定。</small>
+</div>
+<div class="notice" id="trialNote">提交后热点会断开，请看点阵屏。</div>
+<button id="save" class="action">连接并保存</button>
+</div>
+</section>
+<section id="closed" hidden>
+<h1 id="resultTitle">请看点阵屏</h1>
+<p id="result"></p>
+<div class="notice">热点关闭后，手机会断开连接。点阵屏会尝试恢复原来的网络。</div>
+<button id="begin" class="wide">已重连热点，重新设置</button>
+</section>
+<section id="done" hidden>
+<h1 id="finish">请看点阵屏</h1>
+<p id="outcome"></p>
+<ol><li>热点关闭后，点阵屏将试连 Wi-Fi。</li>
+<li id="online">显示云在线后，手机切回能上网的网络，通过巴法云 MQTT 设备云发字。</li>
+<li>试连失败时保留原有可用配置。若热点重新出现，可重连后修改。</li></ol>
+<button id="again" class="wide">已重连热点，重新设置</button>
+</section>
+<div class="error" id="error" role="alert"></div>
+<footer>保持连接，浏览器打开 <code>http://192.168.4.1</code><br>短按侧键可退出设置，长按 5 秒重新开启</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const messages={
+ unauthorized:'当前页面已失效。请保持连接 D1 热点，点“重新连接”。',
+ busy:'设备正忙，请稍后重试。',
+ time_failed:'校时未成功，请稍后重试。',
+ invalid_time:'请核对手机日期与时间，校正后再试。',
+ not_ready:'正在切换网络，请检查点阵屏并稍后重试。',
+ invalid_wifi:'请先检查并保存可用的 Wi-Fi。',
+ invalid_cloud:'请检查巴法云账号 UID、主题和实例域名。',
+ invalid_form:'请检查网络和巴法云配置后重试。',
+ invalid_request:'请检查输入后重试。',
+ invalid_settings:'请选择 1～8 档亮度和 30～120 列/秒的速度。',
+ invalid_text:'文字无法显示，请输入一行常用汉字、字母或数字。',
+ save_failed:'未能保存，请保持供电稳定后重试。',
+ power_denied:'供电异常，点阵屏已保护。请检查电源和线缆后再试。',
+ font:'无法读取点阵字库，请保持连接后重新读取。',
+ disconnected:'无法连接点阵屏。请保持连接 D1 热点，再打开 http://192.168.4.1。'
+};
+const reasons={
+ wifi_auth:'上次 Wi-Fi 验证失败，请核对家里的 Wi-Fi 密码。',
+ no_ap:'上次没找到该网络，请确认名称并开启 2.4 GHz。',
+ dhcp_timeout:'上次未能获取网络地址，请检查路由器。',
+ link_lost:'上次连接中断，请将设备靠近路由器。',
+ trial_failed:'上次试连超时，请检查网络和密码。',
+ save_failed:'配置保存失败，请检查供电后重试。',
+ power:'上次供电不稳定，请检查电源。'
+};
+let token='',timer,bound=false,hasWifi=false,sending=false,page='start',tab='home',epoch=0,cloudOnly=false;
+function show(id) {
+ page=id;
+ for(const section of document.querySelectorAll('section')) section.hidden=section.id!==id;
+ $('error').textContent='';
+ window.scrollTo(0,0);
+}
+function wipeForm(){
+ clearTimeout(timer);
+ $('password').value=$('uid').value=$('ssid').value='';
+ $('password').type='password';
+ $('reveal').textContent='显示';
+ $('reveal').setAttribute('aria-pressed','false');
+ $('bind').checked=false;
+ $('advanced').open=false;
+ $('cloud').hidden=true;
+ $('topic').value='LED001';
+ $('host').value='bemfa.com';
+ $('nets').textContent='';
+ $('scanState').textContent='';
+ $('scan').disabled=false;
+ cloudOnly=false;
+ document.querySelectorAll('.error').forEach(el=>el.textContent='');
+}
+function clearPrivate(){
+ epoch++;
+ token='';
+ resetEditor();
+ wipeForm();
+ $('reason').hidden=true;
+ $('syncNote').textContent='';
+ $('bound').textContent='';
+ $('cloudState').textContent='巴法云 MQTT';
+ $('wifiState').textContent='选择 2.4 GHz 网络';
+ bound=hasWifi=false;
+}
+function start(msg=''){
+ clearPrivate();
+ show('start');
+ $('claim').hidden=!msg;
+ $('joining').textContent=msg?'请确认手机已连上屏幕显示的 D1 热点。':'正在打开设置…';
+ $('error').textContent=msg;
+}
+function fail(err){
+ const msg=messages[err.message]||messages.disconnected;
+ if(err.message==='unauthorized')start(msg);
+ else{$('error').textContent=msg;$('error').scrollIntoView({block:'nearest'})}
+}
+async function api(path,method='GET',form) {
+ const headers={};
+ if(token) headers.Authorization='Bearer '+token;
+ const options={method,headers,mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store'};
+ if(method==='POST'){
+  headers['Content-Type']=form instanceof Uint8Array?'application/octet-stream':path==='submit'?'application/x-www-form-urlencoded':'application/json';
+  options.body=form||'';
+ }
+ const abort=window.AbortController?new AbortController():null;
+ if(abort) options.signal=abort.signal;
+ const end=setTimeout(()=>{if(abort)abort.abort()},path==='font'?20000:6500);
+ try {
+  const response=await fetch('/setup/'+path,options);
+  if(path==='font'&&response.ok)return new Uint8Array(await response.arrayBuffer());
+  const data=await response.json();
+  if(!response.ok||data.ok===false) throw new Error(data.err||'invalid_request');
+  return data;
+ } finally {clearTimeout(end)}
+}
+async function connect(){
+ start();
+ const current=epoch;
+ try{
+  const data=await api('claim','POST');
+  if(current!==epoch)return;
+  if(!/^[a-f0-9]{32}$/i.test(data.token)||data.auth!==2)throw new Error('unauthorized');
+  token=data.token;
+  show('settings');
+  switchTab('home');
+  const ticket=token;
+  $('cloudTab').disabled=true;
+  // A single read for connection flags. Do not scan or read the font
+  // until requested. A missing metadata response must not block local text.
+  try{
+   const info=await api('list');
+   if(ticket===token)profile(info);
+  }catch(err){
+   if(ticket===token&&err.message==='unauthorized')fail(err)
+  }finally{if(ticket===token&&!sending)$('cloudTab').disabled=false}
+ }catch(err){
+  if(current===epoch)start(messages[err.message]||messages.disconnected)
+ }
+}
+$('claim').onclick=$('begin').onclick=$('again').onclick=connect;
+$('sync').onclick=async()=>{
+ if(sending||!token)return;
+ const current=epoch;
+ $('error').textContent='';
+ $('syncNote').textContent='正在校时…';
+ lockEditor(true);
+ try{
+  await api('time','POST',String(Math.floor(Date.now()/1000)));
+  if(current===epoch)$('syncNote').textContent='已同步手机时间，时钟使用北京时间。';
+ }catch(err){
+  if(current===epoch){$('syncNote').textContent='';fail(err)}
+ }finally{if(current===epoch)lockEditor(false)}
+};
+function profile(data){
+ bound=!!data.bound;
+ hasWifi=!!data.has_wifi;
+ $('cloudState').textContent=bound?'巴法云 · 已绑定':'设置巴法云主题';
+ $('wifiState').textContent=hasWifi?'已保存网络 · 2.4 GHz':'选择 2.4 GHz 网络';
+ $('bound').textContent=bound?'只换 Wi-Fi 会保留原绑定，无需重填私钥。':'可先连接 Wi-Fi，稍后再设置云端。';
+ $('choice').textContent=bound?'同时更换巴法云账号':'同时设置巴法云账号';
+ $('reason').textContent=reasons[data.reason]||'';
+ $('reason').hidden=!$('reason').textContent;
+}
+function select() {
+ for(const row of $('nets').children)
+  row.setAttribute('aria-pressed',String(row.firstChild.textContent===$('ssid').value));
+}
+$('ssid').oninput=select;
+function render(data){
+ profile(data);
+ const list=$('nets');
+ list.textContent='';
+ const seen=new Set();
+ for(const net of data.nets){
+  if(!net.ssid||seen.has(net.ssid)) continue;
+  seen.add(net.ssid);
+  const row=document.createElement('button');
+  row.className='net';
+  const name=document.createElement('bdi'),signal=document.createElement('small');
+  name.textContent=net.ssid;
+  signal.textContent=net.rssi>=-58?'信号强':net.rssi>=-72?'信号中':'信号弱';
+  row.append(name,signal);
+  row.onclick=()=>{
+   if($('ssid').value!==net.ssid) $('password').value='';
+   $('ssid').value=net.ssid;
+   $('ssidErr').textContent='';
+   select();
+   $('password').focus();
+  };
+  list.appendChild(row);
+ }
+ select();
+ $('scanState').textContent=data.busy?'正在搜索附近网络…':seen.size?'附近网络 · '+seen.size:'未搜到网络，可手动输入';
+}
+async function load(refresh,attempt=0){
+ if(sending){$('scan').disabled=false;return}
+ const current=epoch;
+ $('scan').disabled=true;
+ $('scanState').textContent='正在搜索附近网络…';
+ if(refresh) $('error').textContent='';
+ try {
+  if(refresh) await api('scan','POST');
+  if(current!==epoch||tab==='home'||tab==='text'||sending)return;
+  const data=await api('list');
+  if(current!==epoch||tab==='home'||tab==='text'||sending)return;
+  render(data);
+  if(data.busy&&attempt<16) {
+   timer=setTimeout(()=>load(false,attempt+1),750);
+   return;
+  }
+  if(data.busy) $('scanState').textContent='仍在搜索，可手动输入';
+ } catch(err){
+  if(current!==epoch||tab==='home'||tab==='text'||sending)return;
+  $('scanState').textContent='暂时无法获取列表，可手动输入';
+  if(!sending)fail(err);
+ }
+ $('scan').disabled=false;
+}
+$('scan').onclick=()=>load(true);
+$('reveal').onclick=()=>{
+ const reveal=$('password').type==='password';
+ $('password').type=reveal?'text':'password';
+ $('reveal').textContent=reveal?'隐藏':'显示';
+ $('reveal').setAttribute('aria-pressed',String(reveal));
+};
+$('bind').onchange=()=>{
+ $('cloud').hidden=!$('bind').checked;
+ if($('cloud').hidden) $('uid').value='';
+};
+function invalid(id,msg){
+ if(id==='host')$('advanced').open=true;
+ $(id+'Err').textContent=msg;
+ $(id).focus();
+}
+function finish(received){
+ $('online').hidden=!bound&&!$('bind').checked;
+ clearPrivate();
+ $('outcome').textContent=received?'点阵屏已收到配置，正在试连。临时热点断开属于正常现象。':'手机未收到回执。请先看点阵屏确认连接结果，避免重复提交。';
+ show('done');
+}
+$('save').onclick=async()=>{
+ if(sending||!token)return;
+ document.querySelectorAll('.error').forEach(el=>el.textContent='');
+ const fields=new URLSearchParams();
+ if(!cloudOnly){
+  const ssid=$('ssid').value,password=$('password').value;
+  if(!ssid||/[\x00-\x1f\x7f]/.test(ssid)||new Blob([ssid]).size>32)
+   return invalid('ssid','请输入 1～32 字节的网络名，一个常用汉字占 3 字节。');
+  if(!/^[ -~]{8,63}$/.test(password)&&!(/^[a-f0-9]{64}$/i.test(password)))
+   return invalid('password','密码应为 8～63 个英文、数字或半角符号，也可使用 64 位十六进制密钥。');
+  fields.set('ssid',ssid);
+  fields.set('password',password);
+ }
+ if($('bind').checked){
+  const uid=$('uid').value.trim(),topic=$('topic').value.trim(),host=$('host').value.trim().toLowerCase();
+  if(!/^[a-f0-9]{32}$/i.test(uid))return invalid('uid','请填写 32 位十六进制 UID。');
+  if(!/^[a-z0-9]{1,64}$/i.test(topic))return invalid('topic','主题仅含英文字母和数字，最长 64 位。');
+  if(host.length>96||!/(^|\.)bemfa\.com$/.test(host)||host.split('.').some(label=>!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label)))
+   return invalid('host','请输入 bemfa.com 或其子域名，不含协议和端口。');
+  fields.set('uid',uid);
+  fields.set('topic',topic);
+  fields.set('host',host);
+ }
+ lockEditor(true);
+ const current=++epoch;
+ clearTimeout(timer);
+ $('save').textContent='正在提交…';
+ try{
+  await api('submit','POST',fields.toString());
+  if(current===epoch)finish(true);
+ }catch(err){
+  if(current!==epoch)return;
+  if(!messages[err.message]){finish(false);return}
+  lockEditor(false);
+  $('scan').disabled=false;
+  $('save').textContent=cloudOnly?'验证并保存':'连接并保存';
+  fail(err);
+ }
+};
+// Drafts and the session token only exist in RAM. A preview never commits.
+let reading=false,preferences=null,font=null,glyphs=null;
+let previewing=false,scrollRight=false,frame=0,paused=false,position=0;
+let columns=[],payload=null;
+const canvas=$('screen'),ctx=canvas.getContext('2d');
+function notice(text,error=false){
+ $('receipt').textContent=text;
+ $('receipt').classList.toggle('bad',error);
+}
+function resetEditor(){
+ cancelAnimationFrame(frame);
+ ctx.clearRect(0,0,576,192);
+ reading=previewing=scrollRight=paused=false;
+ preferences=font=glyphs=payload=null;
+ columns=[];
+ position=0;
+ $('message').value='';
+ $('warning').textContent=$('loading').textContent=$('editorMsg').textContent='';
+ $('bright').value=8;
+ $('speed').value=30;
+ $('force').checked=false;
+ $('retryPlay').hidden=$('restore').hidden=$('freeze').hidden=true;
+ notice('');
+ lockEditor(false);
+}
+function lockEditor(locked){
+ sending=locked;
+ for(const id of ['exit','back','sync','nearTab','wifiTab','cloudTab','save'])$(id).disabled=locked;
+ for(const item of $('compose').querySelectorAll('button,input,textarea'))
+  item.disabled=locked||(!glyphs&&item.id!=='retryPlay'&&item.id!=='restore');
+ $('publish').disabled=$('preview').disabled=locked||!payload;
+ for(const item of $('router').querySelectorAll('button,input'))item.disabled=locked;
+}
+function switchTab(next){
+ if(sending||!token)return;
+ epoch++;
+ reading=false;
+ tab=next;
+ $('cloudTab').disabled=false;
+ cancelAnimationFrame(frame);
+ wipeForm();
+ $('home').hidden=tab!=='home';
+ $('heading').hidden=tab==='home';
+ $('compose').hidden=tab!=='text';
+ $('router').hidden=tab!=='wifi'&&tab!=='cloud';
+ $('title').textContent={home:'',text:'文字与亮度',wifi:'Wi-Fi',cloud:'云平台'}[tab];
+ if(tab==='text'){
+  if(glyphs)update();
+  else readEditor();
+ }else if(tab==='wifi'||tab==='cloud'){
+  cloudOnly=tab==='cloud'&&hasWifi;
+  $('network').hidden=cloudOnly;
+  $('cloudChoice').hidden=$('bound').hidden=tab==='cloud';
+  $('bind').checked=tab==='cloud';
+  $('cloud').hidden=tab!=='cloud';
+  $('save').textContent=cloudOnly?'验证并保存':'连接并保存';
+  $('cloudMode').textContent=cloudOnly?'将使用已保存的 Wi-Fi 连接巴法云。':tab==='cloud'?'请同时填写 Wi-Fi 信息和云账号。':'';
+  if(!cloudOnly)load(true);
+ }
+ window.scrollTo(0,0);
+}
+$('nearTab').onclick=()=>switchTab('text');
+$('wifiTab').onclick=()=>switchTab('wifi');
+$('cloudTab').onclick=()=>switchTab('cloud');
+$('back').onclick=async()=>{
+ if(previewing&&!await transmit('restore'))return;
+ switchTab('home');
+};
+function applyPreferences(){
+ $('bright').value=preferences.bright;
+ $('speed').value=preferences.speed;
+ $('force').checked=preferences.force;
+ scrollRight=preferences.right;
+}
+async function readEditor(){
+ const current=epoch;
+ reading=true;
+ $('loading').textContent='正在从点阵屏读取设置和字库…';
+ $('retryPlay').hidden=true;
+ lockEditor(false);
+ try{
+  const data=await api('play');
+  if(current!==epoch)return;
+  if(!Number.isInteger(data.bright)||data.bright<1||data.bright>8||
+     !Number.isInteger(data.speed)||data.speed<30||data.speed>120)throw new Error('invalid_settings');
+  preferences=data;
+  applyPreferences();
+  previewing=!!data.preview;
+  $('restore').hidden=!previewing;
+  const bytes=await api('font');
+  if(current!==epoch)return;
+  // Matrix16: 16-bit big-endian code, width, sixteen 16-bit rows.
+  if(bytes.length!==7016*35)throw new Error('font');
+  const index=new Map();
+  for(let i=0;i<bytes.length;i+=35){
+   if(bytes[i+2]!==8&&bytes[i+2]!==16)throw new Error('font');
+   index.set(bytes[i]*256+bytes[i+1],i);
+  }
+  if(index.size!==7016||!index.has(63))throw new Error('font');
+  font=bytes;
+  glyphs=index;
+  $('loading').textContent='';
+  update();
+ }catch(err){
+  if(current!==epoch)return;
+  if(err.message==='unauthorized')return fail(err);
+  $('loading').textContent=messages[err.message]||messages.disconnected;
+  $('retryPlay').hidden=false;
+ }finally{
+  if(current===epoch){reading=false;lockEditor(sending)}
+ }
+}
+$('retryPlay').onclick=readEditor;
+// Match d1_render_normalize: preserve whitespace, reject control characters,
+// substitute '?' for a missing scalar only if another visible glyph exists.
+function layout(text){
+ const cols=[];
+ let missing=0,visible=false;
+ for(const ch of text){
+  let offset=glyphs.get(ch.codePointAt(0));
+  if(offset===undefined){missing++;offset=glyphs.get(63)}
+  else if(!/[ \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/.test(ch)) visible=true;
+  for(let x=0;x<font[offset+2];x++){
+   let mask=0;
+   for(let y=0;y<16;y++){
+    const byte=font[offset+3+y*2+(x>>3)];
+    if(byte&(128>>(x&7)))mask|=1<<y;
+   }
+   cols.push(mask);
+  }
+ }
+ return {cols,missing,visible};
+}
+function scrolling(){return columns.length>48||$('force').checked}
+function draw(step){
+ const w=columns.length,period=w+53;
+ const left=scrollRight?(w-1-step%period+period)%period:(w+6+step)%period;
+ const moving=scrolling(),color='rgba(255,66,42,'+(.25+.09375*Number($('bright').value))+')';
+ ctx.clearRect(0,0,576,192);
+ for(let x=0;x<48;x++){
+  const index=moving?(left+x)%period:x-(48-w)/2;
+  const mask=columns[index]||0;
+  for(let y=0;y<16;y++){
+   ctx.fillStyle=mask&(1<<y)?color:'#303634';
+   ctx.beginPath();
+   ctx.arc(x*12+6,y*12+6,4.55,0,Math.PI*2);
+   ctx.fill();
+  }
+ }
+}
+function animate(){
+ cancelAnimationFrame(frame);
+ if($('compose').hidden||page!=='settings')return;
+ const moving=columns.length>0&&scrolling();
+ $('freeze').hidden=!moving;
+ $('freeze').textContent=paused?'继续预览':'暂停预览';
+ let last=Math.floor(position),stamp=performance.now();
+ draw(last);
+ if(!moving||paused)return;
+ function tick(now){
+  position=(position+Math.max(0,now-stamp)*Number($('speed').value)/1000)%(columns.length+53);
+  stamp=now;
+  const step=Math.floor(position);
+  if(last!==step){draw(step);last=step}
+  frame=requestAnimationFrame(tick);
+ }
+ frame=requestAnimationFrame(tick);
+}
+function update(restart=false){
+ if(!glyphs)return;
+ if(restart){position=0;paused=false}
+ const text=$('message').value,bytes=new TextEncoder().encode(text);
+ const count=bytes.length,b=Number($('bright').value),v=Number($('speed').value);
+ $('counter').textContent=count+' / 1024 字节';
+ $('counter').classList.toggle('over',count>1024);
+ $('level').textContent=b+' / 8';
+ $('rate').textContent=v+' 列/秒';
+ $('left').setAttribute('aria-pressed',String(!scrollRight));
+ $('right').setAttribute('aria-pressed',String(scrollRight));
+ let invalid=count>1024?'超出 '+(count-1024)+' 字节，请缩短文字。':
+  /[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(text)?'请去掉换行、制表符等控制字符。':
+  text&&!text.trim()?'不能只输入空格。只调设置时请清空输入框。':'';
+ const result=layout(invalid?'':text||'欢迎');
+ if(!invalid&&!result.visible)invalid='字库不支持这些字符，请加入可显示的文字。';
+ columns=invalid?[]:result.cols;
+ $('message').setAttribute('aria-invalid',String(!!invalid));
+ $('warning').textContent=invalid||(result.missing?result.missing+' 个缺字将显示为半角问号 ?':'');
+ $('previewLabel').textContent=invalid?'请修改文字':
+  (text?'手机预览':'示例 · 欢迎')+' / '+(scrolling()?(scrollRight?'右滚':'左滚'):'居中');
+ $('editorMsg').textContent=text?'预览不保存。保存后覆盖原文，重启仍显示。':'留空只调已存文字的设置。手机用“欢迎”示意。';
+ $('publish').textContent=text?'保存并退出':'仅存设置并退出';
+ payload=null;
+ if(!invalid){
+  payload=new Uint8Array(count+4);
+  payload.set([b,v,Number(scrollRight),Number($('force').checked)]);
+  payload.set(bytes,4);
+ }
+ $('publish').disabled=$('preview').disabled=sending||!!invalid;
+ animate();
+}
+function edited(restart){
+ notice(previewing?'点阵屏仍在预览上一次的内容。点“屏上预览”更新。':'');
+ update(restart);
+}
+$('message').oninput=$('force').onchange=()=>edited(true);
+$('bright').oninput=$('speed').oninput=()=>edited(false);
+$('left').onclick=$('right').onclick=e=>{scrollRight=e.currentTarget.id==='right';edited(true)};
+$('freeze').onclick=()=>{paused=!paused;animate()};
+$('sample').onclick=$('longSample').onclick=$('clearText').onclick=e=>{
+ $('message').value=e.currentTarget.id==='clearText'?'':e.currentTarget.textContent;
+ edited(true);
+};
+function closed(title,description){
+ clearPrivate();
+ $('resultTitle').textContent=title;
+ $('result').textContent=description;
+ show('closed');
+}
+async function transmit(action){
+ const write=action==='save'||action==='preview';
+ const current=epoch,packet=write?payload:undefined;
+ if(sending||!token||(write&&!packet))return false;
+ lockEditor(true);
+ $('error').textContent='';
+ notice('正在发送…');
+ try{
+  const data=await api(action,'POST',packet);
+  if(current!==epoch)return false;
+  const replaced=data.replaced?'有 '+data.replaced+' 个字符已替换为半角问号。':'';
+  if(action==='save'){
+   closed('已保存，正在退出热点',(packet.length===4?'已更新显示设置，保留原文。':'文字和显示设置已保存，重启仍然有效。')+replaced);
+  }else if(action==='exit'){
+   closed('正在退出热点','未保存的更改已取消，点阵屏将返回原模式。');
+  }else{
+   previewing=action==='preview';
+   $('restore').hidden=!previewing;
+   if(!previewing&&preferences){applyPreferences();update(true)}
+   notice(previewing?'已送到点阵屏预览，尚未保存。'+replaced:'已返回热点信息，输入框中的草稿已保留。');
+   $('receipt').scrollIntoView({block:'nearest'});
+  }
+  return true;
+ }catch(err){
+  if(current!==epoch)return false;
+  if(err.message==='unauthorized')fail(err);
+  else if(action==='exit')fail(err);
+  else if(action==='save'&&!messages[err.message])closed('请看点阵屏','手机未收到保存回执，请先核对屏幕内容，避免重复提交。');
+  else{
+   if(action==='preview'&&!messages[err.message]){previewing=true;$('restore').hidden=false}
+   notice(messages[err.message]||messages.disconnected,true);
+   $('receipt').scrollIntoView({block:'nearest'});
+  }
+  return false;
+ }finally{
+  if(current===epoch)lockEditor(false);
+ }
+}
+$('preview').onclick=()=>transmit('preview');
+$('publish').onclick=()=>transmit('save');
+$('restore').onclick=()=>transmit('restore');
+$('exit').onclick=()=>transmit('exit');
+window.addEventListener('pagehide',()=>{
+ // Avoid tying up a granted session if the captive browser is closed. Do
+ // not interrupt a submitted trial. Firmware also enforces a hard timeout.
+ if(token&&!sending)fetch('/setup/cancel',{
+  method:'POST',mode:'same-origin',credentials:'omit',redirect:'error',keepalive:true,
+  headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:''
+ }).catch(()=>{});
+ start();
+});
+window.addEventListener('pageshow',e=>{if(e.persisted)connect()});
+connect();
+</script>
+</body>
+</html>
+

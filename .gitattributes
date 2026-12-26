@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.bin binary
+*.zip binary
+*.png binary
+*.jpg binary
+*.3mf binary
+*.stl -text
+*.eprj3 -text
+*.epcb2 -text
+*.esch2 -text
+firmware19d/service/USB-Setup.cmd text eol=crlf
+docs/structure-network/font/OFL-1.1.txt text eol=crlf
+inputs-v0.6.1.json text eol=crlf
