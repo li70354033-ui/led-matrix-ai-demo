@@ -16,7 +16,7 @@ python -B -X utf8 -m firmware19d.host_sim.phone_frames
 
 ## 无线诊断
 
-`test_d1_network` 用模拟供电和时钟检查 STA 与热点切换、省电策略、每秒信号更新、TLS 调用计时和 MQTT 应答时刻。模拟时长只用于核对计数与时序，不能代表实板速度。`test_d1_console` 检查 USB 状态中的 `radio` 字段、网页状态的字段限制，以及主题和凭据是否被过滤。
+`test_d1_network` 用模拟供电和时钟检查 STA 与热点切换、省电策略、每秒信号更新、TLS 调用计时、MQTT 应答时刻和改绑失败后的回退。模拟时长只用于核对计数与时序，不能代表实板速度。`test_d1_console` 检查 USB 显式状态查询中的主题、主机和故障字段，并确认通用 HTTP 状态和开机输出不带绑定详情。`test_d1_setup` 检查经过授权的手机设置页数据。
 
 ## 贪吃蛇
 

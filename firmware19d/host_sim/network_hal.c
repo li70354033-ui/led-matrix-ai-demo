@@ -750,7 +750,8 @@ static void phone_account(void)
     link_event(NULL,IP_EVENT,IP_EVENT_STA_GOT_IP,NULL);
     d1_network_status_t s=advance(1);
     assert(s.connected && s.cloud_trial && !s.trial && s.has_wifi && !setup_active);
-    assert(!strcmp(s.cloud_result,"pending") && !strcmp(s.topic,c.topic));
+    assert(!strcmp(s.cloud_result,"pending") && !s.topic[0] && !s.host[0]);
+    assert(!strcmp(s.cloud,"waiting_time"));
     assert(saves==1 && !committed.topic[0] && !committed.uid[0] && !committed.ap_password[0]);
     assert(!cloud.enabled && d1_network_enter_ap()==ESP_ERR_INVALID_STATE);
     struct timeval tv={1735689600,0};
@@ -760,11 +761,13 @@ static void phone_account(void)
     assert(!strcmp(cloud.receive((const uint8_t*)"欢迎",6),"local_busy") && delivered==0);
     s=advance(1);
     assert(s.subscribed && !s.cloud_trial && !strcmp(s.cloud_result,"saved"));
+    assert(!strcmp(s.topic,c.topic) && !strcmp(s.host,c.host) && !s.binding_error);
     assert(saves==2 && !strcmp(committed.uid,c.uid) && !committed.ap_password[0]);
     assert(!cloud.receive((const uint8_t*)"欢迎",6) && delivered==1);
     const d1_network_config_t old=committed;
     c=phone_wifi();
     press_sw1(5000);
+    assert(!strcmp(advance(1).before_ap,"online"));
     phone_post(&c);
     link_event(NULL,IP_EVENT,IP_EVENT_STA_GOT_IP,NULL);
     s=advance(1);
@@ -772,26 +775,45 @@ static void phone_account(void)
     // New router plus new account: preserve the verified old account on
     // authorization failure, timeout, storage error, power loss or cancel.
     c=phone_uid(); fill(c.uid,32,'b'); strcpy(c.ssid,"new-router");
-    for (int i=0;i<5;i++) {
+    strcpy(c.topic,"LED002");
+    strcpy(c.host,"mqtt.bemfa.com");
+    const char *errors[]={"not_authorized","time_timeout","save_failed","power","interrupted",
+                          "tls_failed","subscribe_failed","link_lost","bind_timeout"};
+    for (int i=0;i<9;i++) {
         press_sw1(5000); phone_post(&c);
         link_event(NULL,IP_EVENT,IP_EVENT_STA_GOT_IP,NULL);
         s=advance(1);
         assert(s.cloud_trial && !strcmp(committed.uid,old.uid) && !strcmp(committed.ssid,c.ssid));
+        assert(!strcmp(s.topic,old.topic) && !strcmp(s.host,old.host));
         if (i!=1) { sync_event(&tv); advance(1); assert(cloud.enabled && !strcmp(cloud.cfg.uid,c.uid)); }
         switch (i) {
         case 0: report(cloud.epoch,"not_authorized",false,true); break;
         case 1: advance(60001); break;
         case 2: reject_commit=true; report(cloud.epoch,"online",true,false); break;
         case 3: power=false; break;
-        default: press_sw1(5000); break;
+        case 4: press_sw1(5000); break;
+        case 5: report(cloud.epoch,"tls_failed",false,true);
+                report(cloud.epoch,"tcp",false,false); advance(60001); break;
+        case 6: report(cloud.epoch,"subscribe_failed",false,true); break;
+        case 7: link_event(NULL,WIFI_EVENT,WIFI_EVENT_STA_DISCONNECTED,NULL); break;
+        default: advance(60001); break;
         }
         s=advance(1);
         reject_commit=false; power=true;
         assert(!s.cloud_trial && !strcmp(s.cloud_result,"failed") && saves==4+i);
+        assert(s.binding_error && !strcmp(s.binding_error,errors[i]));
+        assert(!strcmp(s.topic,old.topic) && !strcmp(s.host,old.host));
         assert(!strcmp(committed.uid,old.uid) && !net.pending.uid[0] && cancelled==(unsigned)i+1);
         if (cloud.enabled) assert(!strcmp(cloud.cfg.uid,old.uid));
-        advance(1);
+        assert(!strcmp(advance(1).binding_error,errors[i]));
     }
+    press_sw1(5000); phone_post(&c);
+    link_event(NULL,IP_EVENT,IP_EVENT_STA_GOT_IP,NULL);
+    advance(1); sync_event(&tv); advance(1);
+    report(cloud.epoch,"online",true,false);
+    s=advance(1);
+    assert(!s.binding_error && !strcmp(s.cloud_result,"saved"));
+    assert(!strcmp(s.topic,c.topic) && !strcmp(s.host,c.host));
 }
 
 static void usb_calibration(void)

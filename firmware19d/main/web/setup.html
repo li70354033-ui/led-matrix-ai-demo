@@ -25,7 +25,7 @@ button,input,textarea{font:inherit;color:inherit;min-width:0;border:0;border-rad
 button,input{min-height:46px}
 button{cursor:pointer;padding:9px 13px;font-weight:630;background:#efefe9;touch-action:manipulation}
 button:disabled{opacity:.52;cursor:default}
-button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #c95028;outline-offset:2px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #c95028;outline-offset:2px}
 .action,.wide{display:block;width:100%;margin-top:12px}
 .action{background:#253125;color:white;min-height:50px}
 .light{background:none;font-size:14px;padding:5px;color:#40503c}
@@ -49,7 +49,10 @@ textarea{resize:vertical;min-height:66px;line-height:1.42}
 label{font-size:15px;font-weight:600;display:block;margin:14px 0 6px}
 .pair button,.net small{flex:none}
 input[type=checkbox]{min-height:0;width:20px;height:20px;flex:none;accent-color:#33492f;margin:0}
-details{margin:12px 0}summary{cursor:pointer;font-size:14px;padding:4px 0;color:#40503c}
+#cloudState,#cloudProfile{overflow-wrap:anywhere}
+#cloudProfile b,#cloudProfile code{display:block}
+#cloudProfile small{margin-top:4px}
+#hostHelp{margin-top:6px}
 #nets{max-height:185px;overflow-y:auto;border-top:1px solid #d7dbd2}
 .net{text-align:left;background:transparent;border-radius:0;border-bottom:1px solid #e5e8e1;width:100%;padding:10px 6px;font-weight:500}
 .net bdi{overflow-wrap:anywhere;white-space:pre-wrap}
@@ -140,7 +143,6 @@ ol{padding-left:20px}li{margin:8px 0}
 <p class="risk">热点未加密，附近的人可能读取密码或私钥。请在可信环境操作，或用 USB 设置。</p>
 <div id="network">
 <small>支持 2.4 GHz WPA2 个人网络。</small>
-<div class="notice" hidden id="reason"></div>
 <div class="row"><small id="scanState" role="status"></small><button class="light" id="scan">刷新列表</button></div>
 <div id="nets"></div>
 <label for="ssid">网络名称</label>
@@ -156,18 +158,23 @@ ol{padding-left:20px}li{margin:8px 0}
 <small id="bound">只换网络时，请留空。</small>
 </div>
 <div id="cloud" hidden>
+<div class="notice" id="cloudProfile" role="status">
+<b id="savedTopic"></b>
+<code id="savedHost"></code>
+<div id="lastCloud"></div>
+<small>热点开启期间暂停接收云消息。</small>
+</div>
+<div class="risk" id="cloudProblem" hidden></div>
 <small id="cloudMode"></small>
-<label for="uid">巴法云私钥 UID</label>
-<input id="uid" type="password" placeholder="粘贴 32 位 UID" autocomplete="new-password" autocapitalize="off" spellcheck="false">
-<span class="error" role="alert" id="uidErr"></span>
-<label for="topic">MQTT 主题</label><input id="topic" value="LED001" autocomplete="off" autocapitalize="off" spellcheck="false">
+<label for="topic">MQTT 主题</label><input id="topic" placeholder="例如 LED002，区分大小写" autocomplete="off" autocapitalize="off" spellcheck="false">
 <span class="error" role="alert" id="topicErr"></span>
-<details id="advanced">
-<summary>服务器设置</summary>
-<label for="host">MQTT 实例域名</label><input id="host" value="bemfa.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+<label for="host">MQTT 服务器域名</label><input id="host" placeholder="例如 mqtt.bemfa.com" aria-describedby="hostHelp" autocomplete="off" autocapitalize="off" spellcheck="false">
 <span class="error" role="alert" id="hostErr"></span>
-</details>
-<small>请核对示例主题和域名。订阅成功后才会更新绑定。</small>
+<small id="hostHelp">只填实例域名，无需端口。设备使用 TLS 加密连接，端口 9503。</small>
+<label for="uid">巴法云私钥 UID</label>
+<input id="uid" type="password" placeholder="粘贴 32 位账号私钥" autocomplete="new-password" autocapitalize="off" spellcheck="false">
+<span class="error" role="alert" id="uidErr"></span>
+<small>更换绑定需重新填写私钥，订阅成功后才会保存。</small>
 </div>
 <div class="notice" id="trialNote">提交后热点会断开，请看点阵屏。</div>
 <button id="save" class="action">连接并保存</button>
@@ -219,7 +226,25 @@ const reasons={
  save_failed:'配置保存失败，请检查供电后重试。',
  power:'上次供电不稳定，请检查电源。'
 };
+const cloudMessages={
+ online:'已连接并订阅',off:'未连接',waiting_time:'等待网络校时',connecting:'正在连接',tcp:'正在连接服务器',
+ tls:'正在建立加密连接',auth:'正在认证',subscribing:'正在订阅',
+ tls_failed:'TLS 连接失败，请核对域名、网络和时间',tls_timeout:'TLS 连接超时，请检查网络',
+ tls_memory:'建立加密连接时内存不足，请稍后重试',tcp_timeout:'服务器连接超时，请检查网络和域名',
+ auth_failed:'认证失败，请核对账号私钥',client_id_refused:'客户端标识被拒，请核对账号私钥和实例',
+ credentials_refused:'云端拒绝凭据，请核对账号私钥或连接密钥',not_authorized:'云端未授权，请核对账号权限和实例',
+ subscribe_failed:'订阅失败，请核对主题大小写和订阅权限',broker_unavailable:'云服务暂不可用，请稍后重试',
+ protocol_refused:'服务器不支持 MQTT 3.1.1，请核对实例',protocol:'协议异常，请核对实例',
+ connack_session:'云端会话状态异常，请核对实例',connack_invalid:'云端握手应答异常，请核对实例',
+ disconnected:'连接已断开',send_failed:'发送失败，请检查网络',ack_timeout:'云端应答超时，请检查网络',
+ dhcp_timeout:'未能获取地址，请检查路由器',
+ packet_timeout:'接收超时，请检查网络',ping_timeout:'心跳超时，请检查网络',
+ time_timeout:'网络校时超时，请确认 Wi-Fi 可访问互联网',bind_timeout:'验证超时，请检查网络和域名',
+ save_failed:'配置保存失败，请检查供电后重试',power:'供电异常，请检查电源和线缆',
+ link_lost:'网络中断，请检查 Wi-Fi 信号',interrupted:'验证已中断，请重新提交'
+};
 let token='',timer,bound=false,hasWifi=false,sending=false,page='start',tab='home',epoch=0,cloudOnly=false;
+let savedTopic='',savedHost='',cloudEdited=false;
 function show(id) {
  page=id;
  for(const section of document.querySelectorAll('section')) section.hidden=section.id!==id;
@@ -233,10 +258,9 @@ function wipeForm(){
  $('reveal').textContent='显示';
  $('reveal').setAttribute('aria-pressed','false');
  $('bind').checked=false;
- $('advanced').open=false;
  $('cloud').hidden=true;
- $('topic').value='LED001';
- $('host').value='bemfa.com';
+ $('topic').value=$('host').value='';
+ cloudEdited=false;
  $('nets').textContent='';
  $('scanState').textContent='';
  $('scan').disabled=false;
@@ -251,6 +275,9 @@ function clearPrivate(){
  $('reason').hidden=true;
  $('syncNote').textContent='';
  $('bound').textContent='';
+ savedTopic=savedHost='';
+ for(const id of ['savedTopic','savedHost','lastCloud','cloudProblem','cloudMode'])$(id).textContent='';
+ $('cloudProblem').hidden=true;
  $('cloudState').textContent='巴法云 MQTT';
  $('wifiState').textContent='选择 2.4 GHz 网络';
  bound=hasWifi=false;
@@ -324,10 +351,25 @@ $('sync').onclick=async()=>{
   if(current===epoch){$('syncNote').textContent='';fail(err)}
  }finally{if(current===epoch)lockEditor(false)}
 };
+function fillCloud(){
+ if(cloudEdited)return;
+ $('topic').value=savedTopic;
+ $('host').value=bound?savedHost:'mqtt.bemfa.com';
+}
+$('topic').oninput=$('host').oninput=()=>{cloudEdited=true};
 function profile(data){
  bound=!!data.bound;
  hasWifi=!!data.has_wifi;
- $('cloudState').textContent=bound?'巴法云 · 已绑定':'设置巴法云主题';
+ savedTopic=bound&&typeof data.topic==='string'?data.topic:'';
+ savedHost=bound&&typeof data.host==='string'?data.host:'';
+ const issue=data.cloud_error&&data.cloud_error!=='none';
+ $('cloudState').textContent=(bound?'已绑定 '+savedTopic:'尚未绑定')+(issue?' · 上次绑定失败':'');
+ $('savedTopic').textContent=bound?'已保存主题　'+(savedTopic||'未读取'):'尚未绑定巴法云';
+ $('savedHost').textContent=savedHost;
+ $('lastCloud').textContent='开启热点前 · '+(cloudMessages[data.cloud_state]||'状态未知');
+ $('cloudProblem').hidden=!issue;
+ $('cloudProblem').textContent=issue?'上次绑定失败。'+(cloudMessages[data.cloud_error]||'请检查网络和账号设置后重试')+'。':'';
+ if(tab==='cloud'||tab==='wifi')fillCloud();
  $('wifiState').textContent=hasWifi?'已保存网络 · 2.4 GHz':'选择 2.4 GHz 网络';
  $('bound').textContent=bound?'只换 Wi-Fi 会保留原绑定，无需重填私钥。':'可先连接 Wi-Fi，稍后再设置云端。';
  $('choice').textContent=bound?'同时更换巴法云账号':'同时设置巴法云账号';
@@ -401,7 +443,6 @@ $('bind').onchange=()=>{
  if($('cloud').hidden) $('uid').value='';
 };
 function invalid(id,msg){
- if(id==='host')$('advanced').open=true;
  $(id+'Err').textContent=msg;
  $(id).focus();
 }
@@ -500,6 +541,7 @@ function switchTab(next){
   if(glyphs)update();
   else readEditor();
  }else if(tab==='wifi'||tab==='cloud'){
+  fillCloud();
   cloudOnly=tab==='cloud'&&hasWifi;
   $('network').hidden=cloudOnly;
   $('cloudChoice').hidden=$('bound').hidden=tab==='cloud';

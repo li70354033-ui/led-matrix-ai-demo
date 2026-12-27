@@ -148,7 +148,7 @@ typedef struct {
     int64_t reject_ms;
     bool last_failed;
     bool enabled, subscribed, session_present;
-    const char *state;
+    const char *state, *connect_error;
     d1_network_text_fn receive;
 } shared_t;
 static shared_t cloud = {.state = "off"};
@@ -164,6 +164,7 @@ void d1_cloud_set(const d1_network_config_t *cfg)
     cloud.subscribed = false;
     cloud.session_present = false;
     cloud.state = cloud.enabled ? "connecting" : "off";
+    cloud.connect_error = NULL;
     wipe(&cloud.cfg, sizeof(cloud.cfg));
     if (cloud.enabled) {
         memcpy(cloud.cfg.topic, cfg->topic, sizeof(cloud.cfg.topic));
@@ -182,6 +183,7 @@ void d1_cloud_status(d1_network_status_t *out)
 {
     portENTER_CRITICAL(&cloud_lock);
     out->cloud = cloud.state;
+    out->connect_error = cloud.connect_error;
     out->times = cloud.times;
     out->subscribed = cloud.subscribed;
     out->session_present = cloud.session_present;
@@ -211,7 +213,10 @@ static void report(uint32_t epoch, const char *state, bool online, bool retry)
     if (cloud.epoch == epoch) {
         cloud.subscribed = online;
         cloud.state = state;
-        if (retry) ++cloud.retries;
+        if (retry) {
+            ++cloud.retries;
+            cloud.connect_error = state;
+        } else if (online) cloud.connect_error = NULL;
     }
     portEXIT_CRITICAL(&cloud_lock);
 }

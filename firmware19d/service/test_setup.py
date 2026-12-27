@@ -277,6 +277,71 @@ class TestSetup(unittest.TestCase):
         self.assertEqual(p.sent, [b"status\n"])
         self.assertEqual(reports[0][0], "state")
 
+    def test_saved_topic_is_read_only_and_case_sensitive(self):
+        s = status()
+        s["cloud"].update(topic="Led002", host="mqtt.bemfa.com", last_error="none",
+                          uid="ab3D"*8, appid="private", secret="ignored")
+        p = Port([reply("status", s)])
+        reports = session(p, send=False)
+        self.assertEqual(p.sent, [b"status\n"])
+        fields, _ = reports[0][1]
+        self.assertEqual(fields[2], "已订阅")
+        self.assertIn("Led002", fields[5])
+        self.assertIn("mqtt.bemfa.com", fields[5])
+        for value in ("LED001", "ab3D"*8, "private", "ignored"):
+            self.assertNotIn(value, str(reports))
+
+    def test_no_pending_or_unverified_binding_in_status(self):
+        s = status()
+        s["wifi"]["cloud_result"] = "pending"
+        s["cloud"].update(topic="LED002", host="mqtt.bemfa.com", state="subscribing")
+        fields, note = setup.describe(s)
+        self.assertNotIn("已订阅", fields[2])
+        self.assertIn("验证", note)
+        self.assertIn("LED002", fields[5])  # Previous saved binding only.
+        s["cloud"]["bound"] = False
+        self.assertNotIn("LED002", str(setup.describe(s)))
+        old = setup.describe(status())
+        self.assertIn("已绑定", old[0][5])
+        self.assertNotIn("LED001", str(old))
+        for topic, host in [("a"*32, "bemfa.com"), ("LED002", "f"*32+".bemfa.com"),
+                            ("secret-fake", "bemfa.com"), ("LED002", "evilbemfa.com"),
+                            ("LED002", "h.bemfa.com:9503"), ("LED002", "z"*63+".x"*14+".bemfa.com"),
+                            ("LED002", None), (["LED002"], "bemfa.com")]:
+            with self.subTest(topic=topic, host=host):
+                fields, _ = setup.describe(status(cloud=dict(bound=True, topic=topic, host=host)))
+                self.assertIn("未提供", fields[5])
+                self.assertNotIn(str(topic), fields[5])
+                self.assertNotIn(str(host), fields[5])
+
+    def test_binding_failure_survives_rollback_without_claiming_new_subscription(self):
+        s = status()
+        s["wifi"]["cloud_result"] = "failed"
+        s["cloud"].update(topic="LED002", host="bemfa.com", last_error="subscribe_failed")
+        fields, note = setup.describe(s)
+        self.assertIn("已订阅", fields[2])
+        self.assertIn("上次绑定失败", fields[2])
+        self.assertIn("订阅失败", fields[2])
+        self.assertIn("原绑定已保留", note)
+        self.assertIn("LED002", fields[5])
+        self.assertNotIn("欢迎", note)
+        s["cloud"].update(bound=False, connected=False, state="off")
+        for code in ("time_timeout", "bind_timeout", "save_failed", "power", "link_lost",
+                     "interrupted", "tcp_timeout", "tls_failed", "not_authorized", "ack_timeout"):
+            with self.subTest(code=code):
+                s["cloud"]["last_error"] = code
+                fields, note = setup.describe(s)
+                self.assertIn(setup.CLOUD[code], fields[2])
+                self.assertIn("未保存", note)
+                self.assertNotIn("LED002", str(fields))
+        s["wifi"]["mode"] = "ap"
+        for unknown in (None, "none", DUMMY[-1], [DUMMY[-1]], {"err": DUMMY[-1]}):
+            s["cloud"].update(last_error=unknown, state=unknown)
+            fields, _ = setup.describe(s)
+            self.assertIn("暂停", fields[2])
+            self.assertIn("未提供具体原因", fields[2])
+            self.assertNotIn(DUMMY[-1], str(fields))
+
     def test_old_subscription_after_rollback(self):
         s = status()
         for result in ("none", "failed", "pending"):

@@ -95,7 +95,7 @@ static bool led_on(const d1_network_status_t *s, int64_t t)
     if (!s->allowed || !strcmp(s->mode, "off")) return false;
     if (!strcmp(s->mode, "ap")) return t % 1000 < 500;
     if (!s->connected && (s->trial || !s->reconnects)) return t % 250 < 125;
-    if (!s->topic[0]) return false;
+    if (!s->topic[0] && !s->cloud_trial) return false;
     return (s->subscribed && !s->cloud_trial) || t % 2000 < 100 ||
            (t % 2000 >= 200 && t % 2000 < 300);
 }
@@ -213,7 +213,7 @@ void d1_network_get_status(d1_network_status_t *out)
         out->clients = 0;
         if (paused) out->reason = "pairing_reboot";
         else if (ready) out->reason = "power";
-    } else if (out->connected && out->topic[0] && !out->time_synced)
+    } else if (out->connected && (out->topic[0] || out->cloud_trial) && !out->time_synced)
         out->cloud = "waiting_time";
 }
 
@@ -343,17 +343,27 @@ static bool binding_changed(void)
         strcmp(net.trial.appid,net.active.appid) || strcmp(net.trial.secret,net.active.secret));
 }
 
-static void finish_cloud(bool subscribed)
+static void set_active(const d1_network_config_t *cfg)
+{
+    net.active = *cfg;
+    memcpy(net.status.topic, cfg->topic, sizeof(net.status.topic));
+    memcpy(net.status.host, cfg->host, sizeof(net.status.host));
+}
+
+// NULL means a fresh SUBACK. Retain the failure even after the old connection
+// is restored or a setup AP stops the radio. Never persist diagnostic strings.
+static void finish_cloud(const char *error)
 {
     if (!net.status.cloud_trial) return;
-    bool saved = subscribed && d1_power_wifi_allowed() && net.save(&net.pending)==ESP_OK;
-    if (saved) net.active = net.pending;
+    if (!error && !d1_power_wifi_allowed()) error = "power";
+    if (!error && net.save(&net.pending)!=ESP_OK) error = "save_failed";
+    if (!error) set_active(&net.pending);
     else {
         cloud_enable(false);
         d1_store_cancel_phone();
     }
-    memcpy(net.status.topic, net.active.topic, sizeof(net.status.topic));
-    net.status.cloud_result = saved ? "saved" : "failed";
+    net.status.binding_error = error;
+    net.status.cloud_result = error ? "failed" : "saved";
     net.status.cloud_trial = false;
     erase(&net.pending, sizeof(net.pending));
 }
@@ -380,7 +390,7 @@ static bool stop_radio(void)
     net.status.ip[0] = 0;
     net.link_end = 0;
     cloud_enable(false);
-    finish_cloud(false);
+    finish_cloud(!net.status.allowed ? "power" : "interrupted");
     publish(); // close HTTP admission before changing any radio interfaces
     if (setup_ap) d1_setup_radio(false);
     if (net.radio) {
@@ -507,6 +517,7 @@ static bool start_radio(mode_t_d1 mode, const d1_network_config_t *cfg)
 static void retry(int64_t t, const char *why)
 {
     net.status.reason = why;
+    finish_cloud(why);
     stop_radio();
     ++net.status.reconnects;
     net.next_try = t + net.backoff * 1000 + esp_random() % 400;
@@ -520,8 +531,8 @@ static void finish_trial(bool saved, int64_t t, const char *why)
     shared.trial_reason=!strcmp(why,"trial_failed") && net.last_link_error ? net.last_link_error : why;
     portEXIT_CRITICAL(&lock);
     if (saved) {
-        net.active = net.trial;
-        memcpy(net.status.topic, net.active.topic, sizeof(net.status.topic));
+        set_active(&net.trial);
+        if (!net.phone) net.status.binding_error = NULL;
         close_setup();
     } else if (net.from_ap) {
         net.ap_end = t + AP_MS;
@@ -577,7 +588,6 @@ static void station(int64_t t)
                 net.status.cloud_trial = true;
                 net.status.cloud_result = "pending";
                 net.cloud_end = millis() + CLOUD_MS;
-                memcpy(net.status.topic, net.pending.topic, sizeof(net.status.topic));
                 publish();
             }
         }
@@ -604,10 +614,13 @@ static void station(int64_t t)
     if (net.status.cloud_trial) {
         d1_network_status_t state = {0};
         d1_cloud_status(&state);
-        if (t >= net.cloud_end || !strcmp(state.cloud,"not_authorized") ||
+        if (!strcmp(state.cloud,"not_authorized") ||
             !strcmp(state.cloud,"credentials_refused") || !strcmp(state.cloud,"client_id_refused") ||
-            !strcmp(state.cloud,"subscribe_failed")) finish_cloud(false);
-        else if (state.subscribed) finish_cloud(true);
+            !strcmp(state.cloud,"subscribe_failed")) finish_cloud(state.cloud);
+        else if (t >= net.cloud_end) {
+            finish_cloud(!net.status.time_synced ? "time_timeout" :
+                         state.connect_error ? state.connect_error : "bind_timeout");
+        } else if (state.subscribed) finish_cloud(NULL);
     }
     // Clock mode also needs SNTP on Wi-Fi-only profiles.
     if (!net.clock && t >= net.next_clock) {
@@ -707,16 +720,19 @@ static void step(int64_t t)
     if (cmd == EXIT_AP) {
         if (net.mode == AP || net.status.trial) stop_radio();
         if (net.status.trial) finish_trial(false, t, "cancelled");
-        finish_cloud(false);
+        finish_cloud("interrupted");
         close_setup();
         net.ap_end = net.next_try = 0;
         net.backoff = 1;
     } else if (cmd == ENTER_AP || cmd == LEGACY_AP) {
         if (cmd == ENTER_AP) {
+            d1_network_status_t previous = {0};
+            d1_network_get_status(&previous);
             if (!d1_setup_open()) {
                 net.status.reason = "setup_failed";
                 return;
             }
+            net.status.before_ap = previous.cloud;
             net.temporary = true;
         }
         net.ap_end = t + AP_MS;
@@ -864,10 +880,9 @@ esp_err_t d1_network_init(const d1_network_config_t *cfg, d1_network_text_fn acc
     net.receive = accept;
     net.status = shared.status;
     net.status.reason = "standby";
-    net.active = *cfg;
+    set_active(cfg);
     net.backoff = 1;
     net.status.first_radio=*cfg->ssid!=0;
-    memcpy(net.status.topic, cfg->topic, sizeof(net.status.topic));
 
     esp_log_level_set("wifi", ESP_LOG_NONE);
     esp_log_level_set("wifi_init", ESP_LOG_NONE);

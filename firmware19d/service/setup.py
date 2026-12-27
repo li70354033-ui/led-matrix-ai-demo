@@ -11,6 +11,8 @@ import threading
 import time
 
 BUILD = "D1-19D-B01"
+HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*bemfa\.com")
+TOPIC = re.compile(r"[a-zA-Z0-9]{1,64}")
 
 
 class Problem(Exception):
@@ -33,11 +35,9 @@ def encode_request(ssid, password, host, topic, appid, secret, *, wifi_only=Fals
         host = topic = appid = secret = ""
     else:
         host = host.strip().lower()
-        if len(host) > 96 or not re.fullmatch(
-            r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*bemfa\.com", host
-        ):
+        if len(host) > 96 or not HOST.fullmatch(host):
             raise Problem("请输入巴法云实例的 MQTT 域名，不含协议、端口或路径。")
-        if not re.fullmatch(r"[a-zA-Z0-9]{1,64}", topic):
+        if not TOPIC.fullmatch(topic):
             raise Problem("主题需为 1～64 位英文字母或数字，大小写与控制台一致。")
         if uid is not None:
             if appid or secret or not re.fullmatch(r"[0-9A-Fa-f]{32}", uid):
@@ -164,15 +164,23 @@ CLOUD = {
     "client_id_refused": "客户端标识被拒，请核对账号 UID 及实例",
     "credentials_refused": "云端拒绝凭据，请核对实例和私钥或连接密钥",
     "not_authorized": "云端未授权，请核对实例和账号权限",
-    "broker_unavailable": "服务暂时不可用，稍后自动重试",
+    "broker_unavailable": "服务暂时不可用，请稍后重试",
     "protocol_refused": "服务不支持 MQTT 3.1.1，请核对实例",
     "off": "未连接", "waiting_time": "等待网络校时", "connecting": "正在连接",
-    "tls": "正在加密连接", "auth": "正在认证", "subscribing": "正在订阅",
+    "tcp": "正在连接服务器", "tcp_timeout": "连接服务器超时，请检查网络与实例域名",
+    "tls": "正在加密连接", "tls_memory": "内存不足，无法建立加密连接",
+    "auth": "正在认证", "subscribing": "正在订阅",
     "tls_failed": "TLS 失败，核对实例域名和网络", "tls_timeout": "TLS 超时，检查网络",
     "auth_failed": "认证失败，请核对账号私钥 UID 或 appID + secretKey",
     "subscribe_failed": "订阅失败，核对主题和订阅权限",
     "send_failed": "发送失败", "ack_timeout": "服务器应答超时", "disconnected": "已断开",
     "packet_timeout": "接收超时", "ping_timeout": "心跳超时", "protocol": "协议错误",
+    "time_timeout": "校时超时，请检查网络能否访问时间服务器",
+    "bind_timeout": "绑定超时，请核对网络和实例域名",
+    "save_failed": "板上保存失败，请检查存储状态",
+    "power": "供电条件未满足，请检查供电",
+    "link_lost": "Wi-Fi 连接中断，请检查信号",
+    "interrupted": "绑定中断，请重新验证",
 }
 TRIAL = {"none": "暂无", "pending": "正在试连", "saved": "已保存到板上", "failed": "失败"}
 TRIAL_REASON = {
@@ -203,8 +211,20 @@ RX_REASON = {
 MODE = {"scroll": "滚动", "static": "静态", "test": "本地测试", "selftest": "自检"}
 
 
+def saved_binding(cloud):
+    """Display only validated, committed public settings, never a candidate or UID."""
+    if cloud.get("bound") is not True:
+        return "未绑定" if cloud.get("bound") is False else "待确认"
+    topic, host = cloud.get("topic"), cloud.get("host")
+    if (not isinstance(topic, str) or not TOPIC.fullmatch(topic)
+            or not isinstance(host, str) or len(host) > 96 or not HOST.fullmatch(host)
+            or re.search(r"\b[a-fA-F0-9]{32}\b", topic + "." + host)):
+        return "已绑定，设备未提供可显示的主题和主机"
+    return f"主题　{topic}\n主机　{host}"
+
+
 def describe(s, submitted=False, wifi_only=False):
-    """Only show recognized codes, normalized numbers and addresses, never raw replies."""
+    """Only show recognized codes and validated public fields, never raw replies."""
     w, c, d = s["wifi"], s["cloud"], s.get("display") or {}
     result = w.get("last_trial")
     pending = w.get("trial") is True or result == "pending"
@@ -223,10 +243,22 @@ def describe(s, submitted=False, wifi_only=False):
         wifi = ("已连接  " + ip).rstrip()
     elif w.get("mode") == "ap" and w.get("reason") == "provisioning":
         wifi = "配网热点已开"
-    online = link and c.get("connected") is True and c.get("bound") is True
-    cloud = "已订阅" if online else CLOUD.get(c.get("state"), "待确认")
-    if not c.get("bound") and not pending:
+    verifying = w.get("cloud_result") == "pending"
+    online = link and not verifying and c.get("connected") is True and c.get("bound") is True
+    state = c.get("state")
+    cloud = CLOUD.get(state, "待确认") if isinstance(state, str) else "待确认"
+    if verifying:
+        cloud = "正在验证新绑定" if c.get("connected") else "正在验证新绑定 · " + cloud
+    elif online:
+        cloud = "已订阅"
+    elif w.get("mode") == "ap":
+        cloud = "热点设置期间暂停云连接"
+    elif not c.get("bound") and not pending:
         cloud = "未绑定，请核对账号私钥 UID 或 appID + secretKey"
+    previous = c.get("last_error")
+    if (previous and previous != "none") or w.get("cloud_result") == "failed":
+        why = CLOUD.get(previous) if isinstance(previous, str) else None
+        cloud += "\n上次绑定失败 · " + (why or "设备未提供具体原因")
     def count(key):
         value = c.get(key)
         return str(value) if type(value) is int and 0 <= value <= 0xffffffff else "—"
@@ -259,7 +291,7 @@ def describe(s, submitted=False, wifi_only=False):
         note = {"confirm":"只在手机与点阵的数字相同时短按侧键。",
                 "authorized":"手机已获授权，请在手机页面上选择网络。"
                 }.get(w.get("ui"),"请用手机连接点阵所示热点。无弹窗时打开 http://192.168.4.1。")
-    elif w.get("cloud_result")=="pending":
+    elif verifying:
         note = "Wi-Fi 已连通，正在验证云端订阅。"
     elif result == "failed":
         action = failure or "请核对 2.4 GHz 网络和密码"
@@ -272,6 +304,9 @@ def describe(s, submitted=False, wifi_only=False):
         note = "最新云消息未保存，断电后可能恢复为旧画面。请检查板上存储状态。"
     elif source == "cloud" and store == "pending":
         note = "最新云消息尚未保存，请保持供电，等待点阵显示栏出现“已保存到板上”。"
+    elif w.get("cloud_result") == "failed":
+        note = ("新的云绑定未保存，原绑定已保留。请检查上方失败原因。"
+                if c.get("bound") is True else "云绑定未保存。请核对上方失败原因后重新验证。")
     elif online and c.get("last_failed") is True:
         note = f"最近一条未显示，{rejected}。保留之前的画面。"
         if code == "too_long":
@@ -290,7 +325,7 @@ def describe(s, submitted=False, wifi_only=False):
         note = "认证失败。请核对账号私钥 UID 或 appID + secretKey，并检查所选登录方式。"
     else:
         note = "Wi-Fi 已连接，等待云端订阅。请留意校时、域名和认证状态。"
-    return (trial, wifi, cloud, stats, display), note
+    return (trial, wifi, cloud, stats, display, saved_binding(c)), note
 
 
 def run_session(packet, wifi_only, report, stop, opener=open_board):
@@ -333,7 +368,7 @@ def main():
     from tkinter import ttk, messagebox
 
     root = tk.Tk()
-    root.title("D1-19D v0.6.1   /   USB 维修 · 状态与配网")
+    root.title("D1-19D v0.6.2   /   USB 维修 · 状态与配网")
     root.option_add("*Font", "{Microsoft YaHei UI} 10")
     root.columnconfigure(0, weight=1)
     root.rowconfigure(0, weight=1)
@@ -371,7 +406,7 @@ def main():
     method = tk.StringVar(value="uid")
     choices = ttk.Frame(panel)
     choices.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(0, 6))
-    labels = ("2.4 GHz Wi-Fi 名称", "Wi-Fi 密码", "MQTT 主机", "订阅主题",
+    labels = ("2.4 GHz Wi-Fi 名称", "Wi-Fi 密码", "待设置的 MQTT 主机", "待订阅的主题",
               "appID", "secretKey", "账号私钥 UID")
     entries, names = [], []
     for i, label in enumerate(labels):
@@ -381,8 +416,7 @@ def main():
         ent = ttk.Entry(panel, width=40, show="●" if i in (1, 4, 5, 6) else "", exportselection=False)
         ent.grid(row=3+i, column=1, sticky="ew", pady=3)
         entries.append(ent)
-    entries[2].insert(0, "bemfa.com")
-    entries[3].insert(0, "LED001")
+    entries[2].insert(0, "mqtt.bemfa.com")
     hint = tk.StringVar()
     ttk.Label(panel, textvariable=hint, foreground="#455875", justify="left").grid(
         row=10, column=0, columnspan=2, sticky="w", pady=(6, 1))
@@ -413,11 +447,11 @@ def main():
     retry_box = ttk.Checkbutton(panel, variable=keep_for_retry,
         text="试连失败时保留输入供手动重试（仅此窗口，最多 5 分钟）")
     retry_box.grid(row=14, column=0, columnspan=2, sticky="w", pady=(5,0))
-    message = tk.StringVar(value="可先读取状态，或填好后直接发送。配置只发送一次。")
+    message = tk.StringVar(value="点击「读取状态」查看板上绑定。上方输入框仅用于新配置，读取不会改动输入。")
     fields = []
     frame = ttk.LabelFrame(panel, text="设备状态", padding=(12, 7))
     frame.grid(row=12, column=0, columnspan=2, sticky="ew")
-    for i, label in enumerate(("最近试连", "Wi-Fi", "巴法云", "消息计数", "点阵显示")):
+    for i, label in enumerate(("Wi-Fi 试连", "Wi-Fi", "巴法云", "消息计数", "点阵显示", "板上绑定")):
         ttk.Label(frame, text=label, foreground="#495e75").grid(row=i, column=0, sticky="w", padx=(0, 18))
         value = tk.StringVar(value="—")
         ttk.Label(frame, textvariable=value, justify="left", wraplength=430).grid(row=i, column=1, sticky="w")

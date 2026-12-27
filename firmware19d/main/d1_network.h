@@ -19,12 +19,14 @@ typedef struct {
     unsigned hold_pct, short_seq;
     bool has_wifi, cloud_trial;
     const char *cloud_result; // none, pending, saved or failed
-    char ip[16], ap_ssid[33], topic[65];
+    // Only the committed binding is visible. Never expose the trial or credentials.
+    char ip[16], ap_ssid[33], topic[65], host[97];
+    const char *before_ap, *binding_error, *connect_error; // boot-local static codes
     unsigned clients, accepted, rejected, reconnects;
     bool allowed, connected, subscribed, session_present;
     bool trial, time_synced, first_radio;
     unsigned channel, last_bytes;
-    // Boot-local diagnostics only. Never echo a topic, body or credential.
+    // Message diagnostics never echo payloads, rejected topics or credentials.
     const char *last_reject;
     unsigned rejected_bytes, last_replaced;
     int64_t reject_ms;

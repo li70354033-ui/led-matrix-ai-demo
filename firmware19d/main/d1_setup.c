@@ -283,8 +283,14 @@ size_t d1_setup_list(const char *token,char *buf,size_t cap)
 #define ADD(...) do {int w=snprintf(buf+pos,cap-pos,__VA_ARGS__); if(w<0 || (size_t)w>=cap-pos) return 0; pos+=(size_t)w;} while(0)
     d1_network_status_t net={0};
     d1_network_get_status(&net);
-    ADD("{\"busy\":%s,\"bound\":%s,\"has_wifi\":%s,\"reason\":\"%s\",\"nets\":[",busy?"true":"false",
-        d1_store_bound()?"true":"false",net.has_wifi?"true":"false",net.trial_reason?net.trial_reason:"none");
+    // This list is gated by the active setup session above. Topic and host have
+    // already passed the alphanumeric and DNS validators in d1_network.c.
+    bool bound=d1_store_bound();
+    ADD("{\"busy\":%s,\"bound\":%s,\"has_wifi\":%s,\"reason\":\"%s\",",busy?"true":"false",
+        bound?"true":"false",net.has_wifi?"true":"false",net.trial_reason?net.trial_reason:"none");
+    ADD("\"topic\":\"%s\",\"host\":\"%s\",\"cloud_state\":\"%s\",\"cloud_error\":\"%s\",\"nets\":[",
+        bound?net.topic:"",bound?net.host:"",net.before_ap?net.before_ap:"off",
+        net.binding_error?net.binding_error:"none");
     for (unsigned i=0;i<count;i++) {
         char esc[65];unsigned n=0;
         for (char *p=seen[i].ssid;*p;p++) {

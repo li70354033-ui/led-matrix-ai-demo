@@ -181,7 +181,7 @@ static void events(void)
     send_line();
     last_event=e.seq;
 }
-static void network_fields(void)
+static void network_fields(bool explicit_status)
 {
     d1_network_status_t n={0};
     d1_network_get_status(&n);
@@ -200,7 +200,12 @@ static void network_fields(void)
         tf(n.trial),tf(d1_store_paired()),n.ap_ssid,n.reason?n.reason:"",n.last_trial?n.last_trial:"none",
         n.trial_reason?n.trial_reason:"none",n.radio_waits,tf(n.has_wifi),n.hold_pct,n.short_seq,
         n.cloud_result?n.cloud_result:"none",panel_name);
-    put("\"cloud\":{\"bound\":%s,\"connected\":%s,\"state\":\"%s\",\"time_synced\":%s,"
+    put("\"cloud\":{");
+    if (!http_target && explicit_status) {
+        put("\"topic\":\"%s\",\"host\":\"%s\",\"last_error\":\"%s\",",
+            n.topic,n.host,n.binding_error?n.binding_error:"none");
+    }
+    put("\"bound\":%s,\"connected\":%s,\"state\":\"%s\",\"time_synced\":%s,"
         "\"session_present\":%s,\"accepted\":%u,\"rejected\":%u,\"reconnects\":%u,\"last_bytes\":%u,"
         "\"limit_bytes\":%u,\"last_replaced\":%u,\"last_failed\":%s,\"last_reject\":\"%s\","
         "\"rejected_bytes\":%u,\"reject_ms\":%lld}",
@@ -249,7 +254,7 @@ static void status(const char *cmd)
     put("true");
 #endif
     put(",\"scan_init\":%s,\"power_init\":%s",tf(scanner_init),tf(power_init));
-    put(","); network_fields();
+    put(","); network_fields(!strcmp(cmd,"status"));
     put(","); game_fields(false);
     put(",\"store\":\"%s\",\"source\":\"%s\",\"dbgpin\":\"%s\",\"ota_armed\":%s,\"ota_allowed\":%s,",
         queued_len?"pending":d1_store_status(),d1_display_local_busy()?"test":source,d1_scan_dbgpin(),
@@ -664,6 +669,21 @@ static const char *connection_state(const d1_network_status_t *net)
     if (!d1_store_bound()) return "未绑定";
     return net->subscribed?"云在线":"云未连";
 }
+// Three full-width glyphs fit the 48-column status overlay. The detailed
+// diagnostic remains available in USB status and on the next setup page.
+static const char *binding_notice(const char *why)
+{
+    if (!why) return "云未连";
+    if (!strcmp(why,"save_failed")) return "未保存";
+    if (!strcmp(why,"subscribe_failed")) return "订阅错";
+    if (!strcmp(why,"credentials_refused") || !strcmp(why,"client_id_refused") ||
+        !strcmp(why,"not_authorized")) return "认证错";
+    if (!strcmp(why,"time_timeout")) return "校时慢";
+    if (!strcmp(why,"link_lost")) return "网断开";
+    if (strstr(why,"timeout")) return "云超时";
+    if (!strcmp(why,"interrupted")) return "已退出";
+    return "绑定错";
+}
 static void paint(d1_ui_kind_t kind,const char *label,const char *text,unsigned value)
 {
     if (kind==D1_UI_NONE && panel.kind==kind) {
@@ -814,7 +834,8 @@ static void panel_tick(void)
     if (panel.check_cloud && t>=panel.flash_until && !net.cloud_trial &&
         (net.subscribed || !d1_store_bound() || t>=panel.check_cloud ||
          (net.cloud_result && !strcmp(net.cloud_result,"failed")))) {
-        notice(net.cloud_result && !strcmp(net.cloud_result,"failed")?"未绑定":connection_state(&net),t);
+        notice(net.cloud_result && !strcmp(net.cloud_result,"failed")?
+               binding_notice(net.binding_error):connection_state(&net),t);
         panel.check_cloud=0;
     }
     if (panel.intro && t-panel.intro>=3300) panel.intro=0;
@@ -1063,7 +1084,7 @@ static void dispatch(char *line)
     if (!strcmp(cmd,"wifi") && !alone && !http_target && boot_ok && !d1_ota_busy()) {
         esp_err_t rc=!strcmp(arg,"ap")?d1_network_enter_ap():
             !strcmp(arg,"sta")?d1_network_exit_ap():!strcmp(arg,"off")?d1_network_off():ESP_ERR_INVALID_ARG;
-        start("wifi",rc==ESP_OK?NULL:"wifi_denied");network_fields();finish();return;
+        start("wifi",rc==ESP_OK?NULL:"wifi_denied");network_fields(false);finish();return;
     }
     if (greeting_wait || greeting_active) {
         if ((!strcmp(cmd,"ledpwr") && !strcmp(arg,"off")) ||
@@ -1125,7 +1146,7 @@ static void dispatch(char *line)
         else if (!strcmp(arg,"sta")) {d1_ota_cancel();rc=d1_network_exit_ap();}
         else if (!alone) {fail(cmd,"expected ap/sta");return;}
         start(cmd,rc==ESP_OK?NULL:"wifi_denied");
-        network_fields();finish();return;
+        network_fields(false);finish();return;
     }
     if (!strcmp(cmd,"ota") && !alone) {
         if (!strcmp(arg,"cancel")) d1_ota_cancel();

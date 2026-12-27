@@ -24,6 +24,7 @@ async function run(){
    hasTouch:true,serviceWorkers:'block'});
   page.setDefaultTimeout(5000);
   let grant=2,clockWrites=0,hasWifi=true,stampError='',claims=0,cancels=0,polls=0,scans=0,lists=0,busy=0,submitError='',bound=true;
+  let topic='LED002',host='test.bemfa.com',cloud_state='online',cloud_error='none';
   const errors=[],sent=[],display=[];
   let fontHold;
   let reason='wifi_auth',preview=false,writeError='',fontReads=0,restoreCount=0,exitCount=0,malformed=false;
@@ -60,7 +61,7 @@ async function run(){
      case 'scan':scans++;busy=1;return json({ok:true});
      case 'list':
       assert.equal(grant,2); lists++;
-      return json({bound,has_wifi:hasWifi,busy:busy-->0,reason,nets:[
+      return json({bound,has_wifi:hasWifi,topic,host,cloud_state,cloud_error,busy:busy-->0,reason,nets:[
        {ssid:name,rssi:-49},{ssid:unsafe,rssi:-66},{ssid:name,rssi:-76},{ssid:'w'.repeat(32),rssi:-78}]});
      case 'play':
       assert.equal(grant,2);
@@ -117,7 +118,7 @@ async function run(){
   assert.equal(claims,1);
   assert.equal(lists,1);assert.equal(scans,0);assert.equal(sent.length,0);
   assert.match(await page.textContent('#home'),/未加密/);
-  assert.match(await page.textContent('#cloudState'),/已绑定/);
+  assert.match(await page.textContent('#cloudState'),/已绑定 LED002/);
   assert.match(await page.textContent('#wifiState'),/已保存/);
   assert.match(await page.textContent('#reason'),/密码/);
   stampError='invalid_time';
@@ -129,14 +130,40 @@ async function run(){
   await page.click('#cloudTab');
   assert.equal(await page.isVisible('#network'),false);
   assert.equal(await page.isVisible('#cloud'),true);
+  assert.equal(await page.inputValue('#topic'),topic);
+  assert.equal(await page.inputValue('#host'),host);
+  assert.ok(await page.isVisible('#host'));
+  assert.equal(await page.inputValue('#uid'),'');
+  assert.equal(await page.getAttribute('#uid','type'),'password');
+  assert.match(await page.textContent('#cloudProfile'),/开启热点前.*已连接并订阅/);
+  assert.match(await page.textContent('#cloudProfile'),/暂停接收/);
+  assert.ok(!await page.isVisible('#cloudProblem'));
+  await page.fill('#topic','OtherScreen');await page.fill('#host','bemfa.com');
+  assert.ok((await page.textContent('#savedTopic')).includes(topic));
+  assert.equal(await page.textContent('#savedHost'),host);
+  await page.fill('#uid',uid);
+  await page.click('#back');await home();await page.click('#cloudTab');
+  assert.equal(await page.inputValue('#uid'),'');
+  assert.equal(await page.inputValue('#topic'),topic);
+  assert.equal(await page.inputValue('#host'),host);
+  await noOverflow();
   await page.fill('#uid',uid);
   await page.click('#save');await page.waitForSelector('#done');
-  assert.deepEqual(sent.pop(),{uid,topic:'LED001',host:'bemfa.com'});
+  assert.deepEqual(sent.pop(),{uid,topic,host});
   assert.equal(await page.inputValue('#uid'),'');
+  assert.equal(await page.inputValue('#topic'),'');
+  assert.equal(await page.inputValue('#host'),'');
+  assert.ok(!(await page.textContent('#settings')).includes(topic));
+  assert.ok(!(await page.textContent('#settings')).includes(host));
   assert.equal(scans,0);
   grant=0;await page.click('#again');await page.waitForSelector('#claim');
   assert.match(await page.textContent('#error'),/失效/);
+  cloud_error='subscribe_failed';
   grant=2;await page.click('#claim');await home();
+  await page.click('#cloudTab');
+  assert.match(await page.textContent('#cloudProblem'),/订阅失败.*主题/);
+  assert.match(await page.textContent('#savedTopic'),/LED002/);
+  await page.click('#back');await home();
   await wifi();
   assert.equal(await page.locator('#nets button').count(),3);
   assert.equal(await page.locator('#nets img').count(),0);
@@ -151,9 +178,14 @@ async function run(){
   await page.fill('#password',pass);
   await page.click('#reveal');
   assert.equal(await page.getAttribute('#password','type'),'text');
+  await page.check('#bind');
+  await page.fill('#topic','Draft2');await page.fill('#host','draft.bemfa.com');
   await page.click('#scan');
   await page.waitForSelector('#scan:enabled');
   assert.equal(scans,2);
+  assert.equal(await page.inputValue('#topic'),'Draft2');
+  assert.equal(await page.inputValue('#host'),'draft.bemfa.com');
+  await page.uncheck('#bind');
   assert.equal(await page.inputValue('#ssid'),name);
   assert.equal(await page.inputValue('#password'),pass);
   submitError='busy';
@@ -166,12 +198,16 @@ async function run(){
   assert.deepEqual(sent.at(-1),{ssid:name,password:pass});
   assert.equal(await page.inputValue('#password'),'');
   await noOverflow();
-  bound=false;hasWifi=false;
+  bound=false;hasWifi=false;topic=host='';cloud_state='off';cloud_error='time_timeout';
   await page.click('#again');
   await page.setViewportSize({width:390,height:810});
   await home();
   await page.click('#cloudTab');
   assert.ok(await page.isVisible('#network'));
+  assert.match(await page.textContent('#cloudProblem'),/校时超时/);
+  assert.equal(await page.inputValue('#topic'),'');
+  assert.equal(await page.inputValue('#host'),'mqtt.bemfa.com');
+  assert.ok(await page.isVisible('#host'));
   await page.waitForSelector('#scan:enabled');
   await page.click('#back');await home();
   await wifi();
@@ -186,7 +222,9 @@ async function run(){
   await page.click('#save');
   assert.match(await page.textContent('#uidErr'),/32/);
   await page.fill('#uid',uid);
-  await page.click('summary');
+  await page.click('#save');
+  assert.match(await page.textContent('#topicErr'),/主题/);
+  await page.fill('#topic','LED001');
   await page.fill('#host','outside.example');
   await page.click('#save');
   assert.match(await page.textContent('#hostErr'),/bemfa/);
@@ -202,7 +240,7 @@ async function run(){
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
   assert.equal(page.url(),base+'/');
   assert.deepEqual(errors,[]);
-  console.log('D1 portal PASS: automatic session, clock, expiry, cloud-only, combined, refresh, SSID escaping, validation, retry, binding, lost acknowledgement, no browser persistence.');
+  console.log('D1 portal PASS: session, clock, expiry, saved binding, server visibility, pre-AP state, failure reasons, Wi-Fi-only, combined, scan while editing, validation, retry, lost acknowledgement, no browser persistence.');
   // Load the font only in the editor.
   assert.equal(fontReads,0);
   const local=async()=>{

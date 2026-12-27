@@ -58,7 +58,8 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual([x[:1] for x in lines],[b'@',b'!']+[b'@']*len(commands))
         boot,evt,*replies=[json.loads(line[1:]) for line in lines]
         self.assertEqual(boot['cmd'],'boot')
-        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.6.1'))
+        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.6.2'))
+        self.assertNotIn('topic',boot['data']['cloud'])
         self.assertFalse(boot['data']['first_light_locked'])
         self.assertFalse(boot['data']['ledpwr'])
         for key in ('internal_free','internal_min','internal_largest'):
@@ -106,16 +107,23 @@ class ConsoleTest(unittest.TestCase):
         self.assertTrue(all(x.startswith(b'@') for x in lines))
         boot,*replies=[json.loads(line[1:]) for line in lines]
         self.assertEqual(boot['cmd'],'boot')
-        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.6.1'))
+        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.6.2'))
         self.assertEqual(boot['data']['source'],'saved' if prefix else 'autoplay')
         self.assertTrue(boot['data']['greeting_pending'])
         self.assertFalse(boot['data']['ledpwr'])
         return replies
 
-    def test_radio_metrics_wired_only_and_no_private_topic(self):
+    def test_radio_and_saved_binding_only_on_explicit_wired_status(self):
         rows=self.flow('status',':panel bound','status',':http status',':panel ap','status',':http status')
         self.assertTrue(all(r['ok'] for r in rows))
-        self.assertNotIn('DO_NOT_LOG_TEST_TOPIC',json.dumps(rows))
+        self.assertEqual(rows[0]['data']['cloud']['topic'],'')
+        for i in (2,5):
+            cloud=rows[i]['data']['cloud']
+            self.assertEqual((cloud['topic'],cloud['host'],cloud['last_error']),
+                             ('LED002','mqtt.bemfa.com','not_authorized'))
+        for i in (1,3,4,6):
+            for key in ('topic','host','last_error'):
+                self.assertNotIn(key,rows[i]['data']['cloud'])
         expected=dict(dbm=-83,awake=True,ip=2301,start=3164,first=177,calls=5,
                       total=531,longest=290,auth=3779,ack=3812,sub=3848)
         self.assertEqual(rows[2]['data']['radio'],expected)

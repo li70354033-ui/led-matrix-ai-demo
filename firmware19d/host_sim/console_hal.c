@@ -216,9 +216,11 @@ void d1_network_get_status(d1_network_status_t *s){
     *s=(d1_network_status_t){.mode=fake_setup.active?"ap":flow?"sta":"off",.reason="mock",.cloud="off",.trial=trial,
         .has_wifi=provisioned,.connected=provisioned&&!fake_setup.active,.hold_pct=hold_pct,.short_seq=clicked,.allowed=flow&&!denied,.clients=clients,
         .last_trial=trial?"pending":"none"};
-    // Provide a synthetic private topic and stale dBm on disconnect to ensure
-    // the console filters the former and never reports a stale association.
-    strcpy(s->topic,"DO_NOT_LOG_TEST_TOPIC");
+    if (provisioned) {
+        strcpy(s->topic,"LED002");
+        strcpy(s->host,"mqtt.bemfa.com");
+        s->binding_error="not_authorized";
+    }
     s->rssi=-83;
     if (s->connected) {
         s->ps_none=true;

@@ -130,6 +130,12 @@ void d1_network_get_status(d1_network_status_t *out)
 {
     assert(!nesting);
     *out=(d1_network_status_t){.mode=radio?"ap":"off",.allowed=true,.clients=1};
+    if (bound) {
+        strcpy(out->topic,"LED002");
+        strcpy(out->host,"mqtt.bemfa.com");
+        out->before_ap="online";
+        out->binding_error="subscribe_failed";
+    }
 }
 #include "d1_setup.c"
 

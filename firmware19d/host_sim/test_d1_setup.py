@@ -56,6 +56,8 @@ class SetupTest(unittest.TestCase):
         report=json.loads(self.run_case('list'))
         self.assertEqual(report, {
             'busy': False, 'bound': True, 'has_wifi': False, 'reason': 'none',
+            'topic': 'LED002', 'host': 'mqtt.bemfa.com',
+            'cloud_state': 'online', 'cloud_error': 'subscribe_failed',
             'nets': [
                 {'ssid': 'Workroom', 'rssi': -30},
                 {'ssid': 'A"B\\C', 'rssi': -42},
