@@ -11,6 +11,7 @@ usb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(usb)
 
 NAMES = ("↑", "→", "↓", "←", "A", "Menu")
+SUPPORTED_FW = ("0.6.1", "0.6.2", "0.7.0")
 HINT = {
     "pairing": "手柄进入橙灯闪烁配对模式",
     "reconnect": "打开已绑定的手柄",
@@ -32,8 +33,8 @@ def read(port, stop, cmd):
 def health(port, stop):
     s = read(port, stop, "status")
     usb.validate_board(s, False)
-    if s.get("fw") != "0.6.1":
-        raise usb.Problem("请使用 D1-19D v0.6.1。")
+    if s.get("fw") not in SUPPORTED_FW:
+        raise usb.Problem("支持的 D1-19D 固件版本为 " + "、".join(SUPPORTED_FW) + "。")
     if not s.get("boot_checks") or s.get("fault_latched") or s.get("fault_count", 0):
         raise usb.Problem("板卡自检或保护状态异常，停止测试并检查供电。")
     return (f"业务 {s['display']['business']}   显示供电 {int(s['ledpwr'])}   "
@@ -47,12 +48,18 @@ def line(d):
     hint = HINT.get(p["state"], "")
     if not p['enabled']:
         hint = "短按切到游戏，设置中请先退出"
+    elif "name" in g and g["state"] == "ready" and p["connected"]:
+        hint = "左右选游戏，" + ("上下调难度，" if g["name"] == "pong" else "") + "松开后按 A 开始"
     elif g["state"] in ("ready","pause") and p["connected"]:
         hint = "松开按键和摇杆，再按 A"
     if p["dark"]:
         hint = "连接准备中，暂时停屏"
+    # Firmware 0.6.x only reports the snake's state and length.
+    game = f"{g['state']}  长度 {g['length']}"
+    if "name" in g:
+        game = f"游戏 {g['name']}  {game}  得分 {g['score']}"
     return (f"{p['state']}  连接 {int(p['connected'])}  绑定 {int(p['bonded'])}  "
-            f"{keys}  {g['state']}  长度 {g['length']}  最佳 {g['best']}  已存 {g['saved_best']}  "
+            f"{keys}  {game}  最佳 {g['best']}  已存 {g['saved_best']}  "
             f"断开 {p['disconnects']}  拒收 {p['rejected']}  错误 {p['error']}  "
             f"{'存储失败 ' if g['save_failed'] else ''}{'消息待写 ' if g['deferred'] else ''}{hint}")
 

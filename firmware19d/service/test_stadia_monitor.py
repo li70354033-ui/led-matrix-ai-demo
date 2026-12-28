@@ -32,6 +32,14 @@ class TestMonitor(unittest.TestCase):
         for cmd in ('pad forget','reboot','pad\nstop','ledpwr off'):
             with self.assertRaises(ValueError):watch.read(port,stop,cmd)
         self.assertEqual(port.writes,[b'status\n',b'pad\n'])
+    def test_supported_firmware(self):
+        for fw in ('0.6.1','0.6.2','0.7.0'):
+            with self.subTest(fw=fw):
+                port=FakePort(dict(fw=fw,build='D1-19D-B01',wifi={},cloud={},display=dict(business='text'),
+                              boot_checks=True,internal_free=80000,internal_min=71111,internal_largest=70000,
+                              ledpwr=True))
+                self.assertIn('业务 text',watch.health(port,threading.Event()))
+                self.assertEqual(port.writes,[b'status\n'])
     def test_old_board_fault_and_stale_data(self):
         for update in [dict(build='D1-18-B01'),dict(fw='0.5.2'),dict(fault_count=1),dict(boot_checks=False)]:
             d=dict(fw='0.6.1',build='D1-19D-B01',wifi={},cloud={},boot_checks=True)
@@ -44,5 +52,19 @@ class TestMonitor(unittest.TestCase):
         s=watch.line(dict(pad=p,game=g))
         for text in ['↑+A','长度 14','最佳 15','存储失败','消息待写']:
             self.assertIn(text,s)
+        self.assertNotIn('得分',s)
         p.update(buttons=32)
         self.assertIn('Menu',watch.line(dict(pad=p,game=g)))
+    def test_game_center_status(self):
+        p=dict(state='connected',buttons=0,enabled=True,connected=True,bonded=True,
+               dark=False,disconnects=0,rejected=0,error=0)
+        for name,state,length,score in [('race','play',0,1000),('snake','pause',17,17),
+                                        ('brick','won',0,60),('pong','ready',0,0)]:
+            with self.subTest(game=name):
+                g=dict(name=name,state=state,length=length,score=score,best=score,saved_best=score,
+                       save_failed=False,deferred=False)
+                s=watch.line(dict(pad=p,game=g))
+                for text in [f'游戏 {name}',state,f'长度 {length}',f'得分 {score}',f'已存 {score}']:
+                    self.assertIn(text,s)
+                if state=='ready':
+                    self.assertIn('左右选游戏，上下调难度',s)

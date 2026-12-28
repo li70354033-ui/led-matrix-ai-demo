@@ -89,6 +89,15 @@ class StoreTest(unittest.TestCase):
     def test_snake_record_isolated_guarded_and_validated(self):
         self.check_case("snake")
 
+    def test_game_record_limits_dedup_and_legacy_snake_abi(self):
+        self.check_case('arcade')
+
+    def test_game_record_crc_length_range_and_cross_game_isolation(self):
+        self.check_case('arcade_invalid')
+
+    def test_game_record_power_guard_and_write_failure_recovery(self):
+        self.check_case('arcade_guard')
+
     def test_pairing_token_validation_and_crypto_failures(self):
         self.check_case('pair')
 

@@ -22,7 +22,8 @@ def build(d):
         p.parent.mkdir(exist_ok=True)
         p.touch()
     shutil.copyfile(HERE/'console_hal.c',d/'host.c')
-    shutil.copyfile(SRC/'d1_snake.c',d/'snake.c')
+    for game in ('snake','game','ball','race'):
+        shutil.copyfile(SRC/f'd1_{game}.c',d/f'{game}.c')
     validator=(SRC/'d1_network.c').read_text(encoding='utf8').split('typedef struct {',1)[0]
     assert 'bool d1_network_config_valid(' in validator
     (d/'network_validator.inc').write_text(validator,encoding='utf8')
@@ -37,10 +38,10 @@ def build(d):
             env['D1_VC']=str(Path(root)/'VC/Auxiliary/Build/vcvars64.bat')
             setup='call "%D1_VC%" >nul || exit /b 1\n'
         (d/'build.cmd').write_text('@echo off\n'+setup+
-            'cl /nologo /utf-8 /std:c11 /O2 /W3 /WX /I. /I"%D1_SRC%" host.c snake.c /Fe:host.exe\n',encoding='ascii')
+            'cl /nologo /utf-8 /std:c11 /O2 /W3 /WX /I. /I"%D1_SRC%" host.c snake.c game.c ball.c race.c /Fe:host.exe\n',encoding='ascii')
         subprocess.run(['cmd.exe','/d','/c','build.cmd'],env=env,cwd=d,check=True)
     else:
-        subprocess.run(['cc','-std=gnu11','-O2','-I.', '-I',str(SRC),'host.c','snake.c','-o','host.exe'],cwd=d,check=True)
+        subprocess.run(['cc','-std=gnu11','-O2','-I.', '-I',str(SRC),'host.c','snake.c','game.c','ball.c','race.c','-o','host.exe'],cwd=d,check=True)
 
 class ConsoleTest(unittest.TestCase):
     @classmethod
@@ -58,7 +59,7 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual([x[:1] for x in lines],[b'@',b'!']+[b'@']*len(commands))
         boot,evt,*replies=[json.loads(line[1:]) for line in lines]
         self.assertEqual(boot['cmd'],'boot')
-        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.6.2'))
+        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.7.0'))
         self.assertNotIn('topic',boot['data']['cloud'])
         self.assertFalse(boot['data']['first_light_locked'])
         self.assertFalse(boot['data']['ledpwr'])
@@ -107,7 +108,7 @@ class ConsoleTest(unittest.TestCase):
         self.assertTrue(all(x.startswith(b'@') for x in lines))
         boot,*replies=[json.loads(line[1:]) for line in lines]
         self.assertEqual(boot['cmd'],'boot')
-        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.6.2'))
+        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.7.0'))
         self.assertEqual(boot['data']['source'],'saved' if prefix else 'autoplay')
         self.assertTrue(boot['data']['greeting_pending'])
         self.assertFalse(boot['data']['ledpwr'])
@@ -160,13 +161,54 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual(p[-2]['data']['display']['business'],'text')
         self.assertEqual(p[-1]['data']['on_count'],117)
 
+    def test_stadia_game_center_and_return_to_latest_cloud_text(self):
+        start=(*PANEL_START[:4],':panel key',':panel key',':panel pad 0')
+        def tap(key):
+            return (f':panel pad {key}',':panel pad 0')
+        cmds=[*start,':msg ABC',':msg 你好']
+        for _ in range(3):
+            cmds.extend((*tap(2),*tap(16),':tick 50',':panel lost',':panel pad 16',
+                         ':panel pad 0',*tap(16),*tap(32),*tap(32),':stats'))
+        cmds.extend((':panel key',':tick 250',':tick 1000',':stats','status','fb'))
+        r=[x['data'] for x in self.flow(*cmds,restore='欢迎')]
+        self.assertEqual(r[6]['game']['name'],'snake')
+        for i,name in enumerate(('pong','brick','race')):
+            j=len(start)+2+i*15
+            part=r[j:j+15]
+            self.assertEqual(part[0]['game']['name'],name)
+            self.assertTrue(part[0]['game']['hub'])
+            self.assertEqual(part[4]['display']['business'],name)
+            self.assertEqual([part[k]['game']['state'] for k in (4,5,6,8,10,12)],
+                             ['play','lost','pause','play','pause','ready'])
+            self.assertTrue(part[13]['game']['deferred'])
+            self.assertEqual(part[14]['writes'],0)
+        self.assertEqual(r[-3]['writes'],1)
+        self.assertEqual(r[-3]['stored_bytes'],6)
+        self.assertFalse(r[-2]['pad']['enabled'])
+        self.assertEqual(r[-2]['display']['business'],'text')
+        self.assertEqual(r[-2]['cloud']['topic'],'LED002')
+        self.assertEqual(r[-1]['on_count'],114)
+
+    def test_race_finish_saves_only_race_record(self):
+        start=(*PANEL_START[:4],':panel key',':panel key',':panel pad 0',':panel pad 8',
+               ':panel pad 0',':panel pad 16',':panel pad 0')
+        # Staying in the middle lane hits the first car after 28 metres.
+        r=self.flow(*start,*([':tick 50']*72),':tick 1000','pad',':panel pad 0',
+                    ':panel pad 32',':panel pad 0',':panel pad 2','pad',restore='欢迎')
+        race=r[-6]['data']['game']
+        self.assertEqual((race['state'],race['name'],race['score']),('over','race',28))
+        self.assertEqual(race['saved_best'],28)
+        self.assertFalse(race['save_failed'])
+        snake=r[-1]['data']['game']
+        self.assertEqual((snake['name'],snake['hub'],snake['saved_best']),('snake',True,0))
+
     def test_snake_connect_neutral_pause_ap_and_exit(self):
         cmds=(*PANEL_START[:4],':panel key',':panel key',':panel pad 0',':panel pad 16',':panel pad 0',
               'pad',':tick 310',':panel lost',':panel pad 16',':panel pad 0',':panel pad 16',
               ':panel pad 0',':panel pad 32',':panel ap',':panel exit',':tick 2500',':panel key',
               ':tick 100','fb')
         r=[x['data'] for x in self.flow(*cmds,restore='欢迎')]
-        self.assertEqual([x['display']['business'] for x in r[3:6]],['text','clock','snake'])
+        self.assertEqual([x['display']['business'] for x in r[3:6]],['text','clock','games'])
         self.assertEqual([x['game']['state'] for x in r[5:17]],[
             'find','ready','play','play','play','play','lost','pause','pause','play','play','pause'])
         self.assertTrue(r[9]['pad']['connected'])
@@ -184,7 +226,7 @@ class ConsoleTest(unittest.TestCase):
             'pad',restore='欢迎')]
         self.assertTrue(r[7]['pad']['dark'])
         self.assertFalse(any(x['ledpwr'] for x in r[6:9]))
-        self.assertEqual(r[9]['wifi']['ui'],'snake')
+        self.assertEqual(r[9]['wifi']['ui'],'games')
         self.assertTrue(r[9]['ledpwr'])
         self.assertFalse(r[14]['pad']['enabled'])
         self.assertFalse(r[15]['ledpwr'])

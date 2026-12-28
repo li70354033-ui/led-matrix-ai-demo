@@ -27,13 +27,16 @@ typedef struct {
     size_t length;
     uint8_t data[1100];
 } blob_t;
-static blob_t durable[3], staged;
+static blob_t durable[6], staged;
 static int target=-1;
 static unsigned writes,commits;
 static int key_index(const char *key)
 {
     if (!strcmp(key,"cloud_txt")) return 0;
     if (!strcmp(key,"snake_v1")) return 2;
+    if (!strcmp(key,"pong_v1")) return 3;
+    if (!strcmp(key,"brick_v1")) return 4;
+    if (!strcmp(key,"race_v1")) return 5;
     assert(!strcmp(key,"binding"));
     return 1;
 }
@@ -853,6 +856,101 @@ static void score_case(void)
     assert(reboot() && !d1_store_best());
     check_message(hello,sizeof(hello)-1);
 }
+static void assert_blob_eq(const blob_t *a,const blob_t *b)
+{
+    // The mock reuses staging space beyond the bytes written to NVS.
+    assert(a->length==b->length && !memcmp(a->data,b->data,b->length));
+}
+static void arcade_case(void)
+{
+    // Independent little-endian snake_v1 fixture from the legacy record layout.
+    blob_t legacy={.length=8,.data={0,0,0,0,24,'K','N','S'}};
+    seal_blob(&legacy);
+    durable[2]=legacy;
+    assert(reboot() && d1_store_best()==24 && d1_store_game_best(0)==24);
+    d1_network_config_t c=mobile;
+    assert(d1_store_usb(&c)==ESP_OK && d1_store_save_config(&trial)==ESP_OK);
+    assert(d1_store_message(hello,sizeof(hello)-1));
+    blob_t msg=durable[0], account=durable[1];
+    power.ina219=true;
+    const uint16_t limit[]={128,5,60,1000};
+    assert(!d1_store_save_game_best(4,1) && !d1_store_game_best(4));
+    assert(!d1_store_save_game_best(0,300)); // No wraparound through the uint8_t API.
+    for (unsigned id=1;id<=3;id++) {
+        assert(!d1_store_game_best(id) && !d1_store_save_game_best(id,0));
+        assert(!d1_store_save_game_best(id,(uint16_t)(limit[id]+1)));
+        assert(d1_store_save_game_best(id,limit[id]));
+        assert(d1_store_save_game_best(id,limit[id]) && d1_store_save_game_best(id,1));
+        assert(d1_store_game_best(id)==limit[id]);
+    }
+    assert(commits==5 && writes==5 && reboot());
+    assert_blob_eq(&durable[2],&legacy);
+    power.ina219=true;
+    assert(d1_store_save_game_best(0,128) && d1_store_best()==128 && reboot());
+    legacy.data[4]=128;
+    seal_blob(&legacy);
+    assert_blob_eq(&durable[2],&legacy);
+    for (unsigned id=0;id<=3;id++) assert(d1_store_game_best(id)==limit[id]);
+    assert_blob_eq(&durable[0],&msg);
+    assert_blob_eq(&durable[1],&account);
+    assert_saved_binding(&mobile);
+    check_message(hello,sizeof(hello)-1);
+}
+static void arcade_invalid_case(void)
+{
+    assert(reboot());
+    power.ina219=true;
+    for (unsigned id=1;id<=3;id++) assert(d1_store_save_game_best(id,5));
+    blob_t good=durable[4];
+    for (unsigned i=0;i<6;i++) {
+        blob_t b=good;
+        switch (i) {
+            case 0: b.data[0]^=1; break;
+            case 1: b.length--; seal_blob(&b); break;
+            case 2: b.length++; seal_blob(&b); break;
+            case 3: b.data[4]=0; seal_blob(&b); break;
+            case 4: b.data[4]=61; seal_blob(&b); break;
+            default: b=durable[3]; break; // valid CRC and range but wrong game
+        }
+        durable[4]=b;
+        assert(reboot() && !d1_store_game_best(2));
+        assert(d1_store_game_best(1)==5 && d1_store_game_best(3)==5);
+    }
+    assert(writes==3 && commits==3);
+}
+static void arcade_guard_case(void)
+{
+    assert(reboot());
+    power.ina219=true;
+    assert(d1_store_save_game_best(3,260));
+    d1_power_status_t ok=power;
+    for (unsigned i=0;i<10;i++) {
+        power=ok;
+        switch (i) {
+            case 0: power.fault_latched=true; break;
+            case 1: power.fault_count=1; break;
+            case 2: power.usb_paused=true; break;
+            case 3: power.pwr_pg=0; break;
+            case 4: power.led_in_en=true; break;
+            case 5: power.led_pwr_en=true; break;
+            case 6: power.display_arm=true; break;
+            case 7: power.arm_fb=1; break;
+            case 8: power.ina219=false; break;
+            default: power.power_state="ready"; break;
+        }
+        assert(!d1_store_save_game_best(3,261) && d1_store_game_best(3)==260);
+    }
+    assert(writes==1 && commits==1);
+    power=ok;
+    write_error=true;
+    assert(!d1_store_save_game_best(3,261) && d1_store_game_best(3)==260);
+    write_error=false; commit_error=true;
+    assert(!d1_store_save_game_best(3,261) && d1_store_game_best(3)==260);
+    commit_error=false;
+    assert(reboot() && commits==1 && d1_store_game_best(3)==260);
+    power=ok;
+    assert(d1_store_save_game_best(3,261) && reboot() && d1_store_game_best(3)==261);
+}
 int main(int argc,char **argv)
 {
     assert(argc==2);
@@ -880,6 +978,9 @@ int main(int argc,char **argv)
     else if (!strcmp(argv[1],"play_failure")) play_failure_case();
     else if (!strcmp(argv[1],"play_invalid")) play_invalid_case();
     else if (!strcmp(argv[1],"snake")) score_case();
+    else if (!strcmp(argv[1],"arcade")) arcade_case();
+    else if (!strcmp(argv[1],"arcade_invalid")) arcade_invalid_case();
+    else if (!strcmp(argv[1],"arcade_guard")) arcade_guard_case();
     else if (!strcmp(argv[1],"play_guard")) play_guard_case();
     else abort();
     assert(!locked);

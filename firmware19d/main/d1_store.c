@@ -43,9 +43,26 @@ static inbox_t inbox;
 static SemaphoreHandle_t storage;
 static nvs_handle_t db;
 static bool available;
-static uint8_t best_length;
 enum { SNAKE_V1=0x534E4B00u }; // low byte is 3..128
 typedef struct {uint32_t crc, value;} score_t;
+// Keep snake_v1 byte-for-byte compatible. The other records use the low
+// 16 bits for the score and a distinct high word so mixed keys fail closed.
+static const struct {
+    const char *key;
+    uint32_t tag;
+    uint16_t min, max;
+} score_slots[]={
+    {"snake_v1", SNAKE_V1,   3, 128},
+    {"pong_v1",  0x504F0000u,1, 5},
+    {"brick_v1", 0x42520000u,1, 60},
+    {"race_v1",  0x52430000u,1, 1000}
+};
+enum { SCORE_COUNT=sizeof(score_slots)/sizeof(score_slots[0]) };
+static uint16_t scores[SCORE_COUNT];
+static bool valid_score(unsigned id,uint16_t value)
+{
+    return id<SCORE_COUNT && value>=score_slots[id].min && value<=score_slots[id].max;
+}
 static bool binding_invalid;
 // The network task permits a single trial. A successful pairing invalidates
 // its callback even if the AP password itself was retained across re-pairing.
@@ -117,7 +134,7 @@ bool d1_store_init(d1_network_config_t *initial)
 {
     if (!initial) return false;
     memset(initial,0,sizeof(*initial));
-    best_length=0;
+    memset(scores,0,sizeof(scores));
     available=binding_invalid=trial_queued=false;
     reset_goal();
     d1_wipe(&inbox,sizeof(inbox));
@@ -143,11 +160,14 @@ bool d1_store_init(d1_network_config_t *initial)
         d1_wipe(&inbox,sizeof(inbox));
         state=err==ESP_ERR_NVS_NOT_FOUND?"default":"invalid_message";
     }
-    score_t score={0};
-    n=sizeof(score);
-    if (nvs_get_blob(db,"snake_v1",&score,&n)==ESP_OK && n==sizeof(score) &&
-        (score.value&0xffffff00u)==SNAKE_V1 && (uint8_t)score.value>=3 && (uint8_t)score.value<=128 &&
-        score.crc==crc(&score,n)) best_length=(uint8_t)score.value;
+    for (unsigned id=0;id<SCORE_COUNT;id++) {
+        score_t score={0};
+        n=sizeof(score);
+        if (nvs_get_blob(db,score_slots[id].key,&score,&n)!=ESP_OK || n!=sizeof(score) ||
+            score.crc!=crc(&score,n)) continue;
+        uint16_t value=id==0?(uint8_t)score.value:(uint16_t)score.value;
+        if (valid_score(id,value) && score.value==(score_slots[id].tag|value)) scores[id]=value;
+    }
     available=true;
     return true;
 }
@@ -348,13 +368,13 @@ void d1_store_cancel_phone(void)
     xSemaphoreGive(storage);
 }
 
-uint8_t d1_store_best(void) {return best_length;}
+uint8_t d1_store_best(void) {return (uint8_t)scores[0];}
 
-bool d1_store_save_best(uint8_t value)
+static bool save_score(unsigned id,uint16_t value)
 {
-    if (!available || value<3 || value>128) return false;
-    if (value<=best_length) return true;
-    score_t score={.value=SNAKE_V1|value};
+    if (!available || !valid_score(id,value)) return false;
+    if (value<=scores[id]) return true;
+    score_t score={.value=score_slots[id].tag|value};
     score.crc=crc(&score,sizeof(score));
     xSemaphoreTake(storage,portMAX_DELAY);
     d1_power_status_t power;
@@ -362,8 +382,22 @@ bool d1_store_save_best(uint8_t value)
     bool ok=!power.fault_latched && !power.fault_count && !power.usb_paused &&
         power.pwr_pg==1 && !power.led_in_en && !power.led_pwr_en && !power.display_arm &&
         !power.arm_fb && power.ina219 && !strcmp(power.power_state,"off") &&
-        nvs_set_blob(db,"snake_v1",&score,sizeof(score))==ESP_OK && nvs_commit(db)==ESP_OK;
-    if (ok) best_length=value;
+        nvs_set_blob(db,score_slots[id].key,&score,sizeof(score))==ESP_OK && nvs_commit(db)==ESP_OK;
+    if (ok) scores[id]=value;
     xSemaphoreGive(storage);
     return ok;
+}
+
+bool d1_store_save_best(uint8_t value) {return save_score(0,value);}
+
+uint16_t d1_store_game_best(unsigned id)
+{
+    if (id==0) return d1_store_best();
+    return id<SCORE_COUNT?scores[id]:0;
+}
+
+bool d1_store_save_game_best(unsigned id,uint16_t value)
+{
+    if (id==0) return value<=UINT8_MAX && d1_store_save_best((uint8_t)value);
+    return save_score(id,value);
 }

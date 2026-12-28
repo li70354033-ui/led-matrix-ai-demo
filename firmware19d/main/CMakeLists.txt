@@ -8,7 +8,7 @@ if(web_size GREATER 40960)
     message(FATAL_ERROR "AP page exceeds 40 KiB")
 endif()
 idf_component_register(
-    SRCS "d1_pad.c" "d1_stadia.c" "d1_snake.c" "main.c" "d1_console.c" "d1_display.c" "d1_power.c" "d1_scan.c" "d1_render.c" "d1_pattern.c"
+    SRCS "d1_pad.c" "d1_stadia.c" "d1_snake.c" "d1_game.c" "d1_ball.c" "d1_race.c" "main.c" "d1_console.c" "d1_display.c" "d1_power.c" "d1_scan.c" "d1_render.c" "d1_pattern.c"
         "d1_setup.c" "d1_store.c" "d1_web.c" "d1_policy.c" "d1_network.c" "d1_cloud.c" "d1_selftest.c"
     INCLUDE_DIRS "."
     PRIV_REQUIRES bt esp_driver_gpio esp_driver_spi esp_driver_gptimer esp_driver_i2c

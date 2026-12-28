@@ -20,7 +20,7 @@
 #include "d1_scan.h"
 #include "d1_display.h"
 #include "d1_pad.h"
-#include "d1_snake.h"
+#include "d1_game.h"
 #include "version.h"
 #include "d1_greeting.h"
 #include "mbedtls/base64.h"
@@ -48,7 +48,7 @@ static bool dim_prompt, intro_pending, show_clock, clock_overlay;
 static unsigned boot_step;
 // All application state below belongs to the console lock. BLE callbacks
 // publish level snapshots only, and never change the display or NVS.
-static d1_snake_t snake;
+static d1_game_t game;
 static bool show_game, pad_ok, pad_requested, pad_dark, score_failed;
 static uint32_t pad_losses;
 static void pad_request(bool enable)
@@ -58,8 +58,8 @@ static void pad_request(bool enable)
     pad_requested=enable;
     d1_pad_enable(enable);
     if (!enable) {
-        d1_snake_pause(&snake);
-        d1_snake_tick(&snake,(uint32_t)(esp_timer_get_time()/1000),false,0);
+        d1_game_pause(&game);
+        d1_game_tick(&game,(uint32_t)(esp_timer_get_time()/1000),false,0);
     }
 }
 
@@ -218,11 +218,13 @@ static void game_fields(bool wired)
 {
     d1_pad_status_t b={0};
     d1_pad_get(&b);
-    put("\"game\":{\"active\":%s,\"state\":\"%s\",\"length\":%u,\"best\":%u,\"saved_best\":%u,"
+    put("\"game\":{\"active\":%s,\"state\":\"%s\",\"name\":\"%s\",\"hub\":%s,\"score\":%u,"
+        "\"length\":%u,\"best\":%u,\"saved_best\":%u,"
         "\"save_failed\":%s,\"deferred\":%s},\"pad\":{\"enabled\":%s,\"initialized\":%s,"
         "\"state\":\"%s\",\"connected\":%s,\"searching\":%s,\"bonded\":%s,\"dark\":%s",
-        tf(show_game),d1_snake_state(&snake),(unsigned)snake.length,(unsigned)snake.best,
-        (unsigned)d1_store_best(),tf(score_failed),tf(show_game && queued_len),
+        tf(show_game),d1_game_state(&game),d1_game_name(&game),tf(game.phase==D1_G_HUB),
+        (unsigned)d1_game_score(&game),game.id==D1_GAME_SNAKE?(unsigned)d1_game_score(&game):0u,
+        (unsigned)game.best[game.id],(unsigned)d1_store_game_best(game.id),tf(score_failed),tf(show_game && queued_len),
         tf(pad_requested),tf(b.initialized),!pad_ok?"unavailable":b.state?b.state:"idle",
         tf(b.connected),tf(b.searching),tf(b.bonded),tf(pad_dark));
     if (wired) put(",\"seq\":%u,\"buttons\":%u,\"disconnects\":%u,\"rejected\":%u,\"error\":%d",
@@ -260,7 +262,7 @@ static void status(const char *cmd)
         queued_len?"pending":d1_store_status(),d1_display_local_busy()?"test":source,d1_scan_dbgpin(),
         tf(d1_ota_armed()),tf(d1_power_ota_allowed() && !d1_ota_busy()));
     put("\"display\":{\"business\":\"%s\",\"clock_valid\":%s,\"boot_step\":%u,",
-        show_game?"snake":show_clock?"clock":"text",tf(clock_value()!=0),boot_step);
+        show_game?d1_game_screen(&game):show_clock?"clock":"text",tf(clock_value()!=0),boot_step);
     put("\"mode\":\"%s\",\"width\":%u,\"bright\":%u,\"refresh_hz\":%u,\"speed\":%u,"
         "\"dir\":\"%s\",\"paused\":%s,\"force\":%s,\"running\":%s,\"pending\":%s,"
         "\"content_id\":%u,\"committed_id\":%u,\"refresh_hz_meas\":",
@@ -443,7 +445,7 @@ bool d1_control_pad_dark(void)
         !local && !d1_setup_active() && !d1_ota_busy() && !d1_ota_armed() &&
         d1_power_wifi_allowed() && storage_stop();
     if (ok) {
-        d1_snake_pause(&snake);
+        d1_game_pause(&game);
         pad_dark=true;
         resume_before=INT64_MAX;
     }
@@ -484,13 +486,17 @@ esp_err_t d1_control_save_config(const d1_network_config_t *cfg)
 
 static void save_inbox(void)
 {
-    // Both records share one dark interval. A live game only updates RAM.
+    // All pending records share one dark interval. A live game only updates RAM.
     // Keep the most recent accepted text, and never restart on an error.
-    bool record=!score_failed && snake.best>d1_store_best();
+    bool record=false;
+    if (!score_failed) {
+        for (unsigned i=0;i<D1_GAME_COUNT;++i)
+            if (game.best[i]>d1_store_game_best(i)) record=true;
+    }
     int64_t now=esp_timer_get_time();
     bool text_due=queued_len && now>=save_at;
     if ((!text_due && !record) || pad_dark || d1_ota_busy() ||
-        (show_game && !d1_snake_finished(&snake) && !d1_setup_active()) ||
+        (show_game && !d1_game_finished(&game) && !d1_setup_active()) ||
         now<save_retry_at) return;
     if (!storage_stop()) {
         save_retry_at=esp_timer_get_time()+1000000;
@@ -503,7 +509,11 @@ static void save_inbox(void)
         queued_len=0;
         d1_wipe(queued_text,sizeof(queued_text));
     }
-    if (record) score_failed=!d1_store_save_best(snake.best);
+    if (record) {
+        for (unsigned i=0;i<D1_GAME_COUNT;++i)
+            if (game.best[i]>d1_store_game_best(i) && !d1_store_save_game_best(i,game.best[i]))
+                score_failed=true;
+    }
 }
 
 static bool cloud_screen(bool initial)
@@ -626,10 +636,10 @@ static bool preload_ui(void)
 {
     if (!intro_pending && show_game) {
         uint8_t frame[96];
-        d1_snake_draw(&snake,(uint32_t)(esp_timer_get_time()/1000),frame);
+        d1_game_draw(&game,(uint32_t)(esp_timer_get_time()/1000),frame);
         if (!d1_display_game(frame)) return false;
         panel.kind=D1_UI_GAME;
-        panel_name="snake";
+        panel_name=d1_game_screen(&game);
         clock_overlay=true;
         return true;
     }
@@ -718,22 +728,22 @@ static void game_paint(int64_t now)
     d1_pad_status_t pad={0};
     d1_pad_get(&pad);
     if (pad_losses!=pad.disconnects) {
-        d1_snake_tick(&snake,(uint32_t)now,false,0);
+        d1_game_tick(&game,(uint32_t)now,false,0);
         pad_losses=pad.disconnects;
     }
-    bool was_done=d1_snake_finished(&snake);
-    d1_snake_tick(&snake,(uint32_t)now,pad_requested && pad.connected,pad.buttons);
-    if (!was_done && d1_snake_finished(&snake)) score_failed=false;
+    bool was_done=d1_game_finished(&game);
+    d1_game_tick(&game,(uint32_t)now,pad_requested && pad.connected,pad.buttons);
+    if (!was_done && d1_game_finished(&game)) score_failed=false;
     // No frame may enter the scanner at the fixed greeting's 15/15 duty.
     if ((!dim_prompt || !clock_overlay) && d1_scan_set_brightness(preferences.bright)!=ESP_OK) {
         pause_or_stop();return;
     }
     dim_prompt=clock_overlay=true;
     uint8_t frame[96];
-    d1_snake_draw(&snake,(uint32_t)now,frame);
+    d1_game_draw(&game,(uint32_t)now,frame);
     if (!d1_display_game(frame)) {pause_or_stop();return;}
     panel.kind=D1_UI_GAME;
-    panel_name="snake";
+    panel_name=d1_game_screen(&game);
     boot_step=0;
 }
 
@@ -798,7 +808,7 @@ static void panel_tick(void)
             show_game=next==2;
             show_clock=next==1;
             if (old==2 && !show_game) {
-                d1_snake_pause(&snake);
+                d1_game_pause(&game);
                 score_failed=false; // one retry on explicit departure
             }
             panel.check_cloud=panel.flash_until=panel.intro=0;
@@ -811,7 +821,7 @@ static void panel_tick(void)
         !local && !d1_ota_busy() && !d1_ota_armed() && net.mode && strcmp(net.mode,"ap");
     pad_request(radio_game && net.hold_pct<95);
     if (show_game && (!radio_game || net.hold_pct>=12 || t<panel.flash_until))
-        d1_snake_pause(&snake);
+        d1_game_pause(&game);
     if (ap.active) {
         if (!panel.seen_ap && panel.kind==D1_UI_HOLD) panel.completed_hold=t+220;
         panel.intro=panel.check_cloud=0;
@@ -1054,7 +1064,7 @@ static void dispatch(char *line)
         } else if (!strcmp(arg,"forget") && pad_requested && !pad_dark && show_game &&
                    !d1_setup_active() && !d1_ota_busy() && greeting_active &&
                    d1_power_wifi_allowed() && d1_pad_forget()) {
-            d1_snake_pause(&snake);
+            d1_game_pause(&game);
             start(cmd,NULL);put("\"queued\":true");finish();
         } else fail(cmd,"pad_denied");
         return;
@@ -1066,7 +1076,7 @@ static void dispatch(char *line)
         bool ok=!http_target && boot_ok && greeting_active && !d1_ota_busy() &&
             !d1_setup_active() && !queued_len && !net.trial && !net.cloud_trial &&
             net.mode && !strcmp(net.mode,"sta") && !net.hold_pct &&
-            (!strcmp(panel_name,"idle") || !strcmp(panel_name,"clock") || !strcmp(panel_name,"snake")) &&
+            (!strcmp(panel_name,"idle") || !strcmp(panel_name,"clock") || panel.kind==D1_UI_GAME) &&
             esp_timer_get_time()>10000000;
         if (ok && during_save) {
             // Wired-only reproduction. Exercise the exact quiesce path,
@@ -1300,7 +1310,9 @@ void d1_console_run(bool ok, bool nvs_ok, bool scan_ok, bool power_ok)
     power_init=power_ok;
     boot_ok=ok;
     storage_ok=nvs_ok;
-    d1_snake_init(&snake,d1_store_best(),(uint32_t)esp_timer_get_time()^0x92bc341du);
+    uint16_t best[D1_GAME_COUNT];
+    for (unsigned i=0;i<D1_GAME_COUNT;++i) best[i]=d1_store_game_best(i);
+    d1_game_init(&game,best,(uint32_t)esp_timer_get_time()^0x92bc341du);
     pad_ok=ok && nvs_ok && d1_pad_init();
     xSemaphoreTake(control,portMAX_DELAY);
     esp_reset_reason_t rr=esp_reset_reason();

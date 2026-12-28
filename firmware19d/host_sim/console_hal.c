@@ -283,6 +283,14 @@ bool d1_store_save_best(uint8_t v){
     if(fail_store)return false;
     hi=v;return true;
 }
+static uint16_t games_hi[4];
+uint16_t d1_store_game_best(unsigned id){return id==0?hi:games_hi[id];}
+bool d1_store_save_game_best(unsigned id,uint16_t v){
+    if(!id)return d1_store_save_best((uint8_t)v);
+    if(id>=4||rail||scan.running||scan.brightness||fault)abort();
+    if(fail_store)return false;
+    games_hi[id]=v;return true;
+}
 #define time simulated_clock
 #include "d1_console.c"
 #undef time

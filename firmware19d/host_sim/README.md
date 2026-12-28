@@ -18,7 +18,11 @@ python -B -X utf8 -m firmware19d.host_sim.phone_frames
 
 `test_d1_network` 用模拟供电和时钟检查 STA 与热点切换、省电策略、每秒信号更新、TLS 调用计时、MQTT 应答时刻和改绑失败后的回退。模拟时长只用于核对计数与时序，不能代表实板速度。`test_d1_console` 检查 USB 显式状态查询中的主题、主机和故障字段，并确认通用 HTTP 状态和开机输出不带绑定详情。`test_d1_setup` 检查经过授权的手机设置页数据。
 
-## 贪吃蛇
+## 游戏中心
+
+在仓库根目录运行 `python -B -X utf8 -m unittest firmware19d.host_sim.test_d1_game -v`，直接编译固件使用的 C 代码，检查球拍、砖墙、赛道、菜单、断线和各游戏的结算。配合 `test_d1_console` 检查侧键、云消息和停屏存储，配合 `test_d1_store` 检查四个独立纪录与旧版兼容性。模拟输入不会连接蓝牙或访问真实终端。
+
+## 贪吃蛇单项演示
 
 从 host_sim 双击 Snake-Demo.cmd，或将上述 snake_demo 命令末尾的 --check 去掉。方向键转向，A 开始或恢复，空格暂停，C 模拟手柄断开或回连。失去焦点会暂停。窗口使用主机编译的生产 C 引擎，退出时不会保存最高分。
 

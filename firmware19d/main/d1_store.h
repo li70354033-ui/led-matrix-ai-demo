@@ -34,3 +34,7 @@ void d1_store_cancel_phone(void);
 // Owned by the serialized controller, independent of the text record.
 uint8_t d1_store_best(void);
 bool d1_store_save_best(uint8_t value);
+// 0: legacy snake, 1: paddle duel, 2: bricks, 3: race. Missing records read 0.
+// Only submit a positive score after quiescing the rails.
+uint16_t d1_store_game_best(unsigned id);
+bool d1_store_save_game_best(unsigned id,uint16_t value);
