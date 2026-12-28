@@ -17,6 +17,11 @@ bool d1_stadia_pnp(const uint8_t *p, size_t len)
     return p && len==7 && (p[0]==1 || p[0]==2) &&
            p[1]==0xd1 && p[2]==0x18 && p[3]==0 && p[4]==0x94;
 }
+bool d1_stadia_series_pnp(const uint8_t *p, size_t len)
+{
+    return p && len==7 && p[0]==2 && p[1]==0x5e && p[2]==0x04 &&
+           p[3]==0x13 && p[4]==0x0b;
+}
 bool d1_stadia_ref(const uint8_t *ref, size_t len)
 {
     return ref && len==2 && ref[0]==3 && ref[1]==1;
@@ -33,6 +38,26 @@ static uint8_t stick(uint8_t x, uint8_t y, uint8_t old)
     if ((old&vertical) && ay>=32 && ay+12>=ax) return vertical;
     if (ax<48 && ay<48) return 0;
     return ax>ay?horizontal:vertical;
+}
+// HOGP strips the Report ID. Series BLE has 16 payload bytes (ID 1).
+// The hat uses 1..8, centred at 0. Sticks are unsigned LE16.
+// Layout reference: SDL_hidapi_xboxone.c, Bluetooth packet handlers.
+bool d1_stadia_series_decode(uint8_t id,const uint8_t *p,size_t len,uint8_t previous,uint8_t *out)
+{
+    if (!out) return false;
+    *out=0;
+    if (!p || id!=1 || len!=16 || p[12]>8) return false;
+    uint8_t b;
+    if (p[12]) {
+        uint8_t hat=(uint8_t)(p[12]-1);
+        uint8_t first=(uint8_t)(1u<<(hat>>1));
+        uint8_t second=(uint8_t)(1u<<(((hat>>1)+1)&3));
+        b=((hat&1) && (previous&second))?second:first;
+    } else b=stick(p[1],p[3],previous);
+    if (p[13]&0x01) b|=D1_STADIA_A;
+    if (p[14]&0x08) b|=D1_STADIA_MENU;
+    *out=b;
+    return true;
 }
 bool d1_stadia_decode(uint8_t id, const uint8_t *p, size_t len, uint8_t previous, uint8_t *out)
 {

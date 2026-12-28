@@ -1,6 +1,21 @@
-# D1-19D · 点阵屏固件 v0.7.0
+# D1-19D · 点阵屏固件 v0.8.0
 
 适用于 D1-06G 样板 B01，ESP32-S3 N8R2，48 × 16 红色点阵，固件标识 D1-19D-B01。应用分区升级沿用原存储布局。
+
+## v0.8.0 手柄兼容性
+
+本版修复部分手柄已配对、屏幕仍停在 PAD / BT 的问题。首次配对仍只搜索 Stadia 或 Google Stadia 名称，已绑定时只重连原设备。在加密连接上读取 PnP ID 和 HID 报告引用，按下表匹配。未知型号、错误的报告类型和不符的输入长度不能控制游戏。
+
+| 蓝牙 PnP 标识 | 输入报告 ID | 不含 ID 的载荷 | 验证范围 |
+| --- | --- | --- | --- |
+| `18D1:9400` | 3 | 9 或 10 字节 | 保留原生 Stadia 协议，主机回归 |
+| `045E:0B13` | 1 | 16 字节 | 已在 LED002 上用 Stadia 名称的手柄验证四款游戏 |
+
+第二种标识采用 Series 蓝牙格式。仅凭这组编号无法判断实体手柄型号。普通 Xbox 名称不在首次搜索范围内。输入字段参考 [SDL 蓝牙驱动](https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_xboxone.c) 与 [设备标识](https://github.com/libsdl-org/SDL/blob/main/src/joystick/usb_ids.h)。
+
+- 首次按 UUID 找不到 PnP 字段时，固件会定位设备信息服务，按特征值句柄再读一次。明确读到错误型号时直接拒绝。USB 的 `pad` 增加 `pad_rev`、`vid`、`pid`、`pnp_len`、`by_handle`、`uuid_rc`、`read_rc`、`report_id` 和 `report_len` 等诊断项。状态 `no_dis` 表示缺少设备信息服务，`no_pnp` 表示缺少型号字段。
+- 升级沿用原分区和存储格式。手柄已有绑定时，进入游戏后打开手柄，轻点方向键再松开。确认 `pad.connected=true` 且输入序号增加。进入文字、时钟或手机热点后会关闭手柄连接。
+- 实板联调使用 v0.7.0 的蓝牙修订 2，发布代码沿用同一蓝牙实现。玩家反馈四款游戏操作正常。串口已见贪吃蛇和赛车结算写入。四款的断电回读尚未全部验证。复测请逐款获得高于原纪录的成绩，正常结算并等待 `best == saved_best`、`save_failed == false` 且无待写消息。重新上电再进入游戏选单，逐款检查 `saved_best`。从暂停页按 Menu 会放弃本局。
 
 ## v0.6.2 云端诊断
 
@@ -19,7 +34,7 @@
 
 **开放热点没有无线加密，HTTP 无法保护通过它输入的密码和私钥。** 按键和单设备限制只缩短暴露窗口。请在可信场所操作，优先用 USB 设置敏感信息。不要公开设备凭据或串口原始记录。
 
-## v0.7.0 游戏中心
+## 游戏中心
 
 从文字界面短按两次侧键。看到手柄图标和 PAD / BT 时，打开已绑定的 Stadia 手柄。轻按方向键再松开，让摇杆回中。看到标题和左右箭头后，用十字键或左摇杆左右选游戏，松开后按 A 开局。
 
@@ -52,7 +67,7 @@
 
 ## 构建和排查
 
-- 在源码包根目录使用 PowerShell 运行 `.\firmware19d\build-19d.ps1`，默认使用 D:\LED_D1\sdk07 中的 ESP-IDF v6.0.1 和 Python 3.12。可用 -SdkRoot 与 -Out 指定已有环境和英文构建目录。固件使用 firmware19d/font/matrix16.bin，重新生成字库时另需 docs 下的 Matrix16 原字库。构建输入清单保存在输出目录 inputs 下。
+- 在源码包根目录使用 PowerShell 运行 `.\firmware19d\build-19d.ps1 -Project (Resolve-Path .\firmware19d).Path -Out D:\D1-build\v080`，默认使用 D:\LED_D1\sdk07 中的 ESP-IDF v6.0.1 和 Python 3.12。可用 -SdkRoot 与 -Out 指定已有环境和英文构建目录。固件使用 firmware19d/font/matrix16.bin，重新生成字库时另需 docs 下的 Matrix16 原字库。构建输入清单保存在输出目录 inputs 下。
 - 此包的 app.bin 仅适用于已确认分区表且运行 ota_0 的同配置 B01，起始偏移 0x20000。它不含引导程序、分区表和 NVS。禁止当作 0 地址整片镜像。更新前确认设备、当前槽和电源已安全关闭，避免整片擦除。
 - USB 串口 115200。status 观察 boot_checks、usb.paused、usb.pauses、usb_drain、fault_count、wifi.ui、display.business 和 cloud；fps 检查扫描频率。USB 维护配网见 service/USB-Setup.cmd，仅在串口空闲时使用。测试方法见 host_sim/README.md。
 - 主机真正进入挂起时会暂停显示和无线。原供电稳定返回、放电与保护检查通过后，同一托管会话自动恢复。真实电气故障、手动关灯和换源不自动重试。USB 电源状态测试只能否决主机许可，不能模拟合格电源。

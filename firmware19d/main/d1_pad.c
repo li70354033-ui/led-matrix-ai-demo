@@ -21,9 +21,9 @@
 #include <string.h>
 
 void ble_store_config_init(void);
-enum { NO_LINK=0xffff, PAD_INPUT_LIMIT=8, HID_SERVICE=0x1812, PNP_ID=0x2a50,
+enum { NO_LINK=0xffff, PAD_INPUT_LIMIT=8, HID_SERVICE=0x1812, DEVICE_INFO=0x180a, PNP_ID=0x2a50,
        HID_REPORT=0x2a4d, REPORT_REF=0x2908, CLIENT_CFG=0x2902 };
-enum { IDLE, SCAN, WAIT_DARK, LINK, SECURE, IDENTITY, SERVICE, CHARS,
+enum { IDLE, SCAN, WAIT_DARK, LINK, SECURE, IDENTITY, DIS, DIS_CHARS, DIS_READ, SERVICE, CHARS,
        DESCS, REF, SUBSCRIBE, READY, CLOSING, UNBIND };
 enum { NO_GRANT, REQUESTED, GRANTED, DENIED };
 static atomic_int grant;
@@ -33,10 +33,11 @@ static d1_pad_status_t status={.state="off"};
 static struct ble_npl_event tick_evt;
 static struct {
     int phase;
-    uint16_t link, begin, end, input, cccd, ref;
+    uint16_t link, begin, end, input, cccd, ref, pnp_handle;
     uint16_t attr[PAD_INPUT_LIMIT], stop[PAD_INPUT_LIMIT];
     unsigned count, item;
-    bool pnp, known, subscribed;
+    bool pnp, known, subscribed, series;
+    uint8_t input_id;
     const char *blocked;
     unsigned malformed;
     ble_addr_t peer, candidate;
@@ -148,10 +149,19 @@ static int reference(uint16_t c,const struct ble_gatt_error *err,struct ble_gatt
     uint8_t buf[2];
     // A transient ATT failure proves nothing about the report layout.
     if (err->status) {stop_link(err->status);return 0;}
-    if (!copy_attr(a,buf,2) || !d1_stadia_ref(buf,2)) {
+    bool read_ok=copy_attr(a,buf,2);
+    if (read_ok) {
+        portENTER_CRITICAL(&mux);
+        status.report_id=buf[0]; status.report_type=buf[1];
+        portEXIT_CRITICAL(&mux);
+    }
+    // The original controller uses ID 3. Only the measured Series alias
+    // may report ID 1. In both cases require an input report descriptor.
+    if (!read_ok || (h.series ? (buf[0]!=1 || buf[1]!=1) : !d1_stadia_ref(buf,2))) {
         next_input();return 0;
     }
     static const uint8_t notify[2]={1,0};
+    h.input_id=buf[0];
     h.input=h.attr[h.item-1];
     change(SUBSCRIBE,"subscribe",0);
     check(ble_gattc_write_flat(c,h.cccd,notify,sizeof(notify),subscribed,NULL));
@@ -219,22 +229,98 @@ static int hid_service(uint16_t c,const struct ble_gatt_error *err,
     else stop_link(err->status?err->status:BLE_HS_EREJECT);
     return 0;
 }
+static void start_hid(uint16_t c)
+{
+    h.begin=h.end=0;
+    change(SERVICE,"hid",0);
+    check(ble_gattc_disc_svc_by_uuid(c,BLE_UUID16_DECLARE(HID_SERVICE),hid_service,NULL));
+}
+
+static bool valid_pnp(const struct ble_gatt_attr *a)
+{
+    uint8_t v[7]={0};
+    uint16_t len=a && a->om ? OS_MBUF_PKTLEN(a->om) : 0;
+    bool ok=copy_attr(a,v,sizeof(v));
+    portENTER_CRITICAL(&mux);
+    status.pnp_len=len;
+    status.id_source=v[0];
+    status.vid=(uint16_t)(v[1]|(v[2]<<8));
+    status.pid=(uint16_t)(v[3]|(v[4]<<8));
+    portEXIT_CRITICAL(&mux);
+    h.series=ok && d1_stadia_series_pnp(v,sizeof(v));
+    return ok && (h.series || d1_stadia_pnp(v,sizeof(v)));
+}
+
+// Read by handle has exactly one completion, unlike Read By Type.
+static int dis_value(uint16_t c,const struct ble_gatt_error *err,struct ble_gatt_attr *a,void *arg)
+{
+    (void)arg;
+    if (!current(c,DIS_READ)) return 0;
+    portENTER_CRITICAL(&mux);
+    status.read_rc=err->status;
+    portEXIT_CRITICAL(&mux);
+    if (err->status) stop_link(err->status);
+    else if (!valid_pnp(a)) mismatch("bad_identity");
+    else start_hid(c);
+    return 0;
+}
+static int dis_characteristic(uint16_t c,const struct ble_gatt_error *err,
+                              const struct ble_gatt_chr *ch,void *arg)
+{
+    (void)arg;
+    if (!current(c,DIS_CHARS)) return 0;
+    if (!err->status && ch) {
+        if (ble_uuid_u16(&ch->uuid.u)==PNP_ID) {
+            if (h.pnp_handle || ch->val_handle<=h.begin || ch->val_handle>h.end) {
+                mismatch("bad_identity");return 1;
+            }
+            h.pnp_handle=ch->val_handle;
+        }
+    } else if (err->status==BLE_HS_EDONE && h.pnp_handle) {
+        change(DIS_READ,"pnp_read",0);
+        check(ble_gattc_read(c,h.pnp_handle,dis_value,NULL));
+    } else if (err->status==BLE_HS_EDONE) mismatch("no_pnp");
+    else stop_link(err->status?err->status:BLE_HS_EBADDATA);
+    return 0;
+}
+static int dis_service(uint16_t c,const struct ble_gatt_error *err,
+                       const struct ble_gatt_svc *svc,void *arg)
+{
+    (void)arg;
+    if (!current(c,DIS)) return 0;
+    if (!err->status && svc) {
+        if (h.begin || !svc->start_handle || svc->start_handle>=svc->end_handle) {
+            mismatch("bad_identity");return 1;
+        }
+        h.begin=svc->start_handle;h.end=svc->end_handle;
+    } else if (err->status==BLE_HS_EDONE && h.begin) {
+        change(DIS_CHARS,"pnp_chars",0);
+        check(ble_gattc_disc_all_chrs(c,h.begin,h.end,dis_characteristic,NULL));
+    } else if (err->status==BLE_HS_EDONE) mismatch("no_dis");
+    else stop_link(err->status?err->status:BLE_HS_EBADDATA);
+    return 0;
+}
 static int identity(uint16_t c,const struct ble_gatt_error *err,struct ble_gatt_attr *attr,void *arg)
 {
     (void)arg;
     if (!current(c,IDENTITY)) return 0;
     if (!err->status && attr) {
-        uint8_t pnp[7];
-        if (!copy_attr(attr,pnp,7) || !d1_stadia_pnp(pnp,7)) {
+        if (!valid_pnp(attr)) {
             mismatch("bad_identity");return 1;
         }
         h.pnp=true;
     } else if (err->status==BLE_HS_EDONE && h.pnp) {
-        h.begin=h.end=0;
-        change(SERVICE,"hid",0);
-        check(ble_gattc_disc_svc_by_uuid(c,BLE_UUID16_DECLARE(HID_SERVICE),hid_service,NULL));
-    } else if (err->status==BLE_HS_EDONE || err->status==BLE_HS_ATT_ERR(BLE_ATT_ERR_ATTR_NOT_FOUND)) {
-        mismatch("bad_identity");
+        start_hid(c);
+    } else if (!h.pnp && (err->status==BLE_HS_EDONE ||
+                          err->status==BLE_HS_ATT_ERR(BLE_ATT_ERR_ATTR_NOT_FOUND))) {
+        // Only a missing attribute triggers discovery. A returned wrong ID
+        // always fails closed; do not let a different read override it.
+        portENTER_CRITICAL(&mux);
+        status.uuid_rc=err->status; status.by_handle=true;
+        portEXIT_CRITICAL(&mux);
+        h.begin=h.end=h.pnp_handle=0;
+        change(DIS,"device_info",0);
+        check(ble_gattc_disc_svc_by_uuid(c,BLE_UUID16_DECLARE(DEVICE_INFO),dis_service,NULL));
     } else stop_link(err->status?err->status:BLE_HS_EREJECT);
     return 0;
 }
@@ -245,17 +331,26 @@ static void encrypted(uint16_t c)
         stop_link(BLE_HS_EREJECT);return;
     }
     if (!current(c,SECURE)) return;
-    h.pnp=false;
+    portENTER_CRITICAL(&mux);
+    status.uuid_rc=status.read_rc=0;status.by_handle=false;
+    status.pnp_len=status.vid=status.pid=status.report_len=0;
+    status.id_source=status.report_id=status.report_type=0;
+    portEXIT_CRITICAL(&mux);
+    h.input_id=0;h.series=false;h.pnp=false;
     change(IDENTITY,"pnp",0);
     check(ble_gattc_read_by_uuid(c,1,0xffff,BLE_UUID16_DECLARE(PNP_ID),identity,NULL));
 }
 static void input(struct os_mbuf *om)
 {
-    uint8_t buf[10], buttons=0;
+    uint8_t buf[16], buttons=0;
     uint16_t n=OS_MBUF_PKTLEN(om);
+    uint16_t wire_length=n;
     if (n>sizeof(buf) || os_mbuf_copydata(om,0,n,buf)) n=0;
     portENTER_CRITICAL(&mux);
-    if (!d1_stadia_decode(3,buf,n,status.buttons,&buttons)) {
+    status.report_len=wire_length;
+    bool valid=h.series ? d1_stadia_series_decode(h.input_id,buf,n,status.buttons,&buttons) :
+                          d1_stadia_decode(h.input_id,buf,n,status.buttons,&buttons);
+    if (!valid) {
         ++status.rejected;
         ++h.malformed;
     } else {

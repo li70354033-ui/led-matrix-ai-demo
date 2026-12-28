@@ -11,12 +11,14 @@ usb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(usb)
 
 NAMES = ("↑", "→", "↓", "←", "A", "Menu")
-SUPPORTED_FW = ("0.6.1", "0.6.2", "0.7.0")
+SUPPORTED_FW = ("0.6.1", "0.6.2", "0.7.0", "0.8.0")
 HINT = {
     "pairing": "手柄进入橙灯闪烁配对模式",
     "reconnect": "打开已绑定的手柄",
     "wait_input": "轻按方向键再松开",
-    "bad_identity": "设备型号不符，已停止重连",
+    "bad_identity": "手柄型号或数据不符，已停止重连",
+    "no_dis": "未找到设备信息服务，已停止重连",
+    "no_pnp": "未找到 PnP 型号字段，已停止重连",
     "bad_report": "输入格式不匹配，已停止重连",
     "sync_timeout": "等待蓝牙主机同步，检查内存",
     "init_failed": "蓝牙栈启动失败",
@@ -58,8 +60,12 @@ def line(d):
     game = f"{g['state']}  长度 {g['length']}"
     if "name" in g:
         game = f"游戏 {g['name']}  {game}  得分 {g['score']}"
+    protocol = ""
+    if p.get("pnp_len") == 7:
+        protocol = (f"PnP {p['vid']:04X}:{p['pid']:04X}  "
+                    f"输入 {p['report_id']}/{p['report_len']} B  ")
     return (f"{p['state']}  连接 {int(p['connected'])}  绑定 {int(p['bonded'])}  "
-            f"{keys}  {game}  最佳 {g['best']}  已存 {g['saved_best']}  "
+            f"{protocol}{keys}  {game}  最佳 {g['best']}  已存 {g['saved_best']}  "
             f"断开 {p['disconnects']}  拒收 {p['rejected']}  错误 {p['error']}  "
             f"{'存储失败 ' if g['save_failed'] else ''}{'消息待写 ' if g['deferred'] else ''}{hint}")
 

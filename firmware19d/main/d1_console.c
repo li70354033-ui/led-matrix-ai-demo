@@ -229,6 +229,12 @@ static void game_fields(bool wired)
         tf(b.connected),tf(b.searching),tf(b.bonded),tf(pad_dark));
     if (wired) put(",\"seq\":%u,\"buttons\":%u,\"disconnects\":%u,\"rejected\":%u,\"error\":%d",
         (unsigned)b.seq,(unsigned)b.buttons,(unsigned)b.disconnects,(unsigned)b.rejected,b.error);
+    if (wired) put(",\"pad_rev\":2,\"uuid_rc\":%d,\"by_handle\":%s,\"read_rc\":%d,"
+                   "\"pnp_len\":%u,\"id_source\":%u,\"vid\":%u,\"pid\":%u,"
+                   "\"report_id\":%u,\"report_type\":%u,\"report_len\":%u",
+                   b.uuid_rc,tf(b.by_handle),b.read_rc,(unsigned)b.pnp_len,(unsigned)b.id_source,
+                   (unsigned)b.vid,(unsigned)b.pid,(unsigned)b.report_id,
+                   (unsigned)b.report_type,(unsigned)b.report_len);
     put("}");
 }
 static void status(const char *cmd)

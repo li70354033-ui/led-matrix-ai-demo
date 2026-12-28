@@ -53,7 +53,7 @@ static void serve_and_bounce(void)
             b.cpu_ms = 100;
             b.x = side ? 44 : 2;
             b.y = (uint8_t)y;
-            b.rally = b.fraction = b.ball_ms = 0;
+            b.rally = 0; b.fraction = 0; b.ball_ms = 0;
             b.dir = side ? 1 : -1;
             int before = b.dir;
             tick(&b, 52);
@@ -134,7 +134,7 @@ static void brick_faces(void)
         for (int i = 0; i < 20; ++i) {
             b.x = (uint8_t)(26 + (i % 5) * 4);
             b.y = (uint8_t)(1 + (i / 5) * 4);
-            b.fraction = b.ball_ms = 0;
+            b.fraction = 0; b.ball_ms = 0;
             b.slope = 2; b.dir = 1;
             uint8_t result = tick(&b, 56 - 7 * level);
             assert(b.score == (level - 1) * 20 + i + 1);

@@ -9,6 +9,11 @@ typedef struct {
     uint32_t seq, disconnects, rejected;
     uint8_t buttons;  // bits 0..5 = up, right, down, left, A, Menu
     const char *state;
+    // Wired diagnostics only. No BLE addresses, key material or raw HID payloads.
+    uint16_t pnp_len, vid, pid, report_len;
+    uint8_t id_source, report_id, report_type;
+    int uuid_rc, read_rc;
+    bool by_handle;
     int error;       // last BLE error, cleared on a valid input report
 } d1_pad_status_t;
 
