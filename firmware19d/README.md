@@ -1,6 +1,10 @@
-# D1-19D · 点阵屏固件 v0.9.1
+# D1-19D · 点阵屏固件 v0.9.2
 
 适用于 D1-06G 样板 B01，ESP32-S3 N8R2，48 × 16 红色点阵，固件标识 D1-19D-B01。应用分区升级沿用原存储布局。
+
+## v0.9.2 每小时补取
+
+先更新 `d1-mailbox` 云函数，再升级实板。新版空闲时每小时检查一次，收到唤醒或重新联网时立即同步。若巴法云通知丢失且没有其他触发，在线空闲屏可能等近一小时才拿到新文字。旧固件继续按原周期工作。
 
 ## v0.9.1 唤醒和远程发字
 
@@ -77,7 +81,7 @@
 
 ## 构建和排查
 
-- 在源码包根目录使用 PowerShell 运行 `.\firmware19d\build-19d.ps1 -Project (Resolve-Path .\firmware19d).Path -Out D:\D1-build\v091`，默认使用 D:\LED_D1\sdk07 中的 ESP-IDF v6.0.1 和 Python 3.12。可用 -SdkRoot 与 -Out 指定已有环境和英文构建目录。固件使用 firmware19d/font/matrix16.bin，重新生成字库时另需 docs 下的 Matrix16 原字库。构建输入清单保存在输出目录 inputs 下。
+- 在源码包根目录使用 PowerShell 运行 `.\firmware19d\build-19d.ps1 -Project (Resolve-Path .\firmware19d).Path -Out D:\D1-build\v092`，默认使用 D:\LED_D1\sdk07 中的 ESP-IDF v6.0.1 和 Python 3.12。可用 -SdkRoot 与 -Out 指定已有环境和英文构建目录。固件使用 firmware19d/font/matrix16.bin，重新生成字库时另需 docs 下的 Matrix16 原字库。构建输入清单保存在输出目录 inputs 下。
 - 构建输出的 led_matrix_demo.bin 仅适用于已确认分区表且运行 ota_0 的同配置 B01，起始偏移 0x20000。它不含引导程序、分区表和 NVS。禁止当作 0 地址整片镜像。更新前确认设备、当前槽和电源已安全关闭，避免整片擦除。
 - USB 串口 115200。status 观察 boot_checks、usb.paused、usb.pauses、usb_drain、fault_count、wifi.ui、display.business 和 cloud；fps 检查扫描频率。USB 维护配网见 service/USB-Setup.cmd，仅在串口空闲时使用。测试方法见 host_sim/README.md。
 - 主机真正进入挂起时会暂停显示和无线。原供电稳定返回、放电与保护检查通过后，同一托管会话自动恢复。真实电气故障、手动关灯和换源不自动重试。USB 电源状态测试只能否决主机许可，不能模拟合格电源。
