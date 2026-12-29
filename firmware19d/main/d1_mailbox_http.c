@@ -162,7 +162,8 @@ bool d1_mailbox_post(const d1_mailbox_config_t *config, const char *action,
     memcpy(bearer + 7, config->token, sizeof(config->token));
     char body[112];
     const int count = snprintf(body, sizeof(body),
-        "{\"action\":\"%s\",\"seq\":%" PRIu32 ",\"flags\":%u,\"ticket\":\"%s\"}", action, seq, flags, ticket);
+        "{\"action\":\"%s\",\"seq\":%" PRIu32 ",\"flags\":%u,\"ticket\":\"%s\",\"idleMinutes\":%d}",
+        action, seq, flags, ticket, D1_MAILBOX_IDLE_MINUTES);
     // One extra byte detects oversized chunked bodies even without a Content-Length.
     uint8_t wire[sizeof("M 1 4294967295\n") + sizeof(reply->text)];
     bool success = false;

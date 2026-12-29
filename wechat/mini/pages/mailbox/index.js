@@ -393,7 +393,7 @@ Page({
       const changed = next.screen !== text
       if (!changed && !next.received) {
         if (data.wake === 'failed') next.wakeHint = '未确认唤醒，屏幕会在下次联网同步时取字。'
-        if (data.wake === 'disabled') next.wakeHint = '屏幕会定时取字，空闲时约每 15 分钟同步一次。'
+        if (data.wake === 'disabled') next.wakeHint = '屏幕会定时取字。未收到唤醒时，空闲补取间隔取决于设备固件，最长约 1 小时。'
         if (data.wake === 'accepted') next.wakeHint = '已发出唤醒通知，等待屏幕确认。'
       }
       this.updateDevice(next, changed ? '云端已有更新的文字，当前显示最新内容。' : '云端已收。', true)

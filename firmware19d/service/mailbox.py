@@ -82,7 +82,7 @@ def exchange(port, line):
 
 def check_board(state):
     wifi = state.get("wifi")
-    if (state.get("build") != "D1-19D-B01" or state.get("fw") not in ("0.9.0", "0.9.1")
+    if (state.get("build") != "D1-19D-B01" or state.get("fw") not in ("0.9.0", "0.9.1", "0.9.2")
             or state.get("supply_mode") != "host" or state.get("boot_checks") is not True
             or state.get("nvs") is not True or state.get("ota_armed") is not False
             or state.get("fault_latched") is not False or type(state.get("fault_count")) is not int
@@ -90,7 +90,7 @@ def check_board(state):
             or not isinstance(wifi, dict) or wifi.get("trial") is not False
             or wifi.get("mode") not in ("off", "ap", "sta")
             or not re.fullmatch(r"LED-Demo-[A-F0-9]{4}", wifi.get("ap_ssid", ""))):
-        raise Problem("请核对 D1-19D-B01 固件 0.9.0 或 0.9.1、USB 供电、自检、故障及试连状态。")
+        raise Problem("请核对 D1-19D-B01 固件 0.9.0、0.9.1 或 0.9.2、USB 供电、自检、故障及试连状态。")
     return wifi
 
 

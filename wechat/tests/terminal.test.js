@@ -38,6 +38,29 @@ const create = () => {
   return {run,device,pair,bind,advance:ms=>{t+=ms},snapshot:()=>row.state}
 }
 
+test('hourly and legacy boards have independent presence windows; phone reads never extend them',async()=>{
+  const {device,pair,bind,advance,run}=create()
+  for (const n of [0,1]) await bind('a',await pair(n))
+  const recent=async()=> (await run({action:'list'},'a')).data.devices.map(d=>d.online)
+  const notice={...hw(),idleMinutes:60}
+  assert.equal((await device(0,notice)).status,200)
+  assert.deepEqual(await recent(),[true,true])
+  advance(16*60000)
+  assert.deepEqual(await recent(),[true,false])
+  for (const invalid of [0,'60',null,15,120]) {
+    assert.equal((await device(0,{...hw(),idleMinutes:invalid})).status,400)
+  }
+  advance(44*60000)
+  assert.deepEqual(await recent(),[true,false])
+  advance(60000)
+  assert.deepEqual(await recent(),[false,false])
+  await device(0,notice)
+  assert.deepEqual(await recent(),[true,false])
+  await device(0,hw())
+  advance(16*60000)
+  assert.deepEqual(await recent(),[false,false])
+})
+
 test('20 devices are invisible until invited, one code can be redeemed once even in parallel',async()=>{
   const {pair,bind,run,snapshot}=create()
   const codes=[]
@@ -165,7 +188,7 @@ test('packaged HTTP entry, login adapter, font and device protocol communicate w
   await call(a,hw('pair'),401)
   await call(tokens[0],{action:'list'},401)
   const join=async key=>{
-    const code=(await call(tokens[0],hw('pair'))).split(' ')[1]
+    const code=(await call(tokens[0],{...hw('pair'),idleMinutes:60})).split(' ')[1]
     return memberOf((await call(key,{action:'bind',code})).device)
   }
   const one=await join(a),two=await join(b)

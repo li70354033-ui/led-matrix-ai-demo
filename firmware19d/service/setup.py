@@ -368,7 +368,7 @@ def main():
     from tkinter import ttk, messagebox
 
     root = tk.Tk()
-    root.title("D1-19D v0.9.1   /   USB 维修 · 状态与配网")
+    root.title("D1-19D v0.9.2   /   USB 维修 · 状态与配网")
     root.option_add("*Font", "{Microsoft YaHei UI} 10")
     root.columnconfigure(0, weight=1)
     root.rowconfigure(0, weight=1)

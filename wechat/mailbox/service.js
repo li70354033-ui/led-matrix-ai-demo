@@ -3,7 +3,8 @@
 const { createHash, createHmac, randomBytes, randomInt } = require('node:crypto')
 const ID = /^[A-Z0-9][A-Z0-9_-]{2,23}$/
 const JOIN_MS = 120000
-const ONLINE_MS = 16 * 60 * 1000
+// Older panels omit the interval. Allow one minute of scheduling/network jitter.
+const recentWindow = d => (d.idleMinutes === 60 ? 61 : 16) * 60 * 1000
 const sha = s => createHash('sha256').update(s).digest('hex')
 const ok = data => ({status:200, data:{ok:true,...data}})
 const plain = text => ({status:200, text})
@@ -19,7 +20,7 @@ const unchanged = result => ({result})
 const proof = (state,code) => createHmac('sha256',state.salt).update(code).digest('hex')
 const shape = d => ({id:d.id, screen:d.screen, seq:d.seq, updated:d.updated,
   members:count(d), received:!!(d.flags & 1), shown:!!(d.flags & 2), saved:!!(d.flags & 4)})
-const view = (d,uid,now) => ({...shape(d), binding:d.members[uid], online:d.last>0 && now-d.last<ONLINE_MS})
+const view = (d,uid,now) => ({...shape(d), binding:d.members[uid], online:d.last>0 && now-d.last<recentWindow(d)})
 
 function registry(records) {
   const byToken = new Map(), byId = new Map()
@@ -40,7 +41,9 @@ function fresh() {
 const empty = () => ({screen:'',seq:0,updated:0,flags:0,recent:[],lastSend:{},invite:null})
 function panelUpdate(state, record, body, now) {
   const {action,ticket,seq,flags} = body
-  if (!only(body,'ticket','seq','flags') || typeof ticket !== 'string' ||
+  const hourly=body.idleMinutes===60
+  if (!(hourly ? only(body,'ticket','seq','flags','idleMinutes') : only(body,'ticket','seq','flags')) ||
+      typeof ticket !== 'string' ||
       !/^(?:[0-9a-f]{16})?$/.test(ticket) || (action==='pair' && !ticket) ||
       !Number.isInteger(seq) || seq<0 || seq>0xffffffff || ![0,1,3,5,7].includes(flags) ||
       (flags && !seq)) return unchanged(bad())
@@ -48,6 +51,8 @@ function panelUpdate(state, record, body, now) {
   const d = state.devices[record.id] ||= {id:record.id, ...empty(), counter:0,members:{},last:0}
   if (seq>d.counter) return unchanged(fail(409,'sequence_mismatch'))
   d.last=now
+  if (hourly) d.idleMinutes=60
+  else delete d.idleMinutes
   // Late receipts must never apply to a replacement message.
   if (d.seq && seq===d.seq) d.flags |= flags
   if (d.invite && d.invite.expires<=now) d.invite=null

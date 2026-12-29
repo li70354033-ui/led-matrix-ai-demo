@@ -38,7 +38,7 @@ static const char *mode;
 #define esp_http_client_init(opts) (opts)
 #define esp_http_client_set_header(c,k,v) ESP_OK
 #define esp_http_client_open(c,n) (opened++, ESP_OK)
-#define esp_http_client_write(c,b,n) (n)
+#define esp_http_client_write(c,b,n) (strstr((b),"\"idleMinutes\":60}") ? (n) : -1)
 #define esp_http_client_get_status_code(c) status
 #define esp_http_client_is_complete_data_received(c) (strcmp(mode, "unfinished") != 0)
 #define esp_http_client_cleanup(c) ((void)++cleaned)

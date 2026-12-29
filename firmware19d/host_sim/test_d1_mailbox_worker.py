@@ -125,9 +125,14 @@ class MailboxWorkerTest(unittest.TestCase):
         self.assertEqual(rows[-1], rows[3])
 
     def test_lost_wake_polls_latest_at_idle_deadline(self):
-        rows = self.flow('0', '1 message', '899998 message', '1', '250 show save')
-        self.assertEqual([r.action for r in rows], ['sync', '-', '-', 'sync', 'sync'])
+        rows = self.flow('0', '1 message', '899999', '2699999 message', '1', '250 show save')
+        self.assertEqual([r.action for r in rows], ['sync', '-', '-', '-', 'sync', 'sync'])
         self.assertEqual(rows[-1], Result('sync', 2, 7, '-', 1, 0))
+
+    def test_hourly_fallback_reschedules_and_wake_bypasses_the_wait(self):
+        rows = self.flow('0', '3600000', '2700000 message', '250 wake', '250 show save')
+        self.assertEqual([r.action for r in rows], ['sync', 'sync', '-', 'sync', 'sync'])
+        self.assertEqual(rows[-1], Result('sync', 1, 7, '-', 1, 0))
 
     def test_reconnect_fetches_latest_after_missed_wake_and_broken_post(self):
         for outage in ('offline wake', 'offline', 'wake drop_link'):

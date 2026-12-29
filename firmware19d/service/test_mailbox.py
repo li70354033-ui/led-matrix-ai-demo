@@ -20,7 +20,7 @@ CONFIG = dict(id="LAB902", host="test-1.dev-hz.cloudbasefunction.cn", token="b7"
               usbSha256=USB_HASH)
 BOARD = SimpleNamespace(vid=0x303A, pid=0x1001, device="COM12", serial_number=SERIAL)
 WIFI = dict(mode="off", trial=False, allowed=True, ap_ssid="LED-Demo-E5F6")
-OFF = dict(fw="0.9.1", build="D1-19D-B01", boot_checks=True, nvs=True, fault_latched=False,
+OFF = dict(fw="0.9.2", build="D1-19D-B01", boot_checks=True, nvs=True, fault_latched=False,
            fault_count=0, ota_armed=False, supply_mode="host", wifi=WIFI, power_state="off",
            ledpwr=False, greeting_pending=False, autoplay=False, request=dict(display_arm=False),
            feedback=dict(pwr_pg=True))

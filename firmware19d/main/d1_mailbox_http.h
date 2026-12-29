@@ -4,6 +4,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+// Shared by the scheduler and its per-device presence hint to the mailbox.
+enum { D1_MAILBOX_IDLE_MINUTES = 60 };
+
 typedef struct {
     char host[97], token[65];
 } d1_mailbox_config_t;

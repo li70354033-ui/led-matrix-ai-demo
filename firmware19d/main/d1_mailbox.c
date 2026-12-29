@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { RETRY_MS=5000, ONLINE_MS=900000, ACTIVE_MS=90000 };
+enum { RETRY_MS=5000, IDLE_SYNC_MS=D1_MAILBOX_IDLE_MINUTES * 60 * 1000, ACTIVE_MS=90000 };
 static portMUX_TYPE guard=portMUX_INITIALIZER_UNLOCKED;
 static struct {
     bool enabled, legacy_text, requested, cancel, wake;
@@ -254,7 +254,7 @@ static void worker(void *arg)
             }
         }
         d1_wipe(&reply,sizeof(reply));
-        next=deadline ? 0 : end+(expires?3000:end<active?8000:ONLINE_MS);
+        next=deadline ? 0 : end+(expires?3000:end<active?8000:IDLE_SYNC_MS);
     }
 }
 

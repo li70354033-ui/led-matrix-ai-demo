@@ -59,7 +59,7 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual([x[:1] for x in lines],[b'@',b'!']+[b'@']*len(commands))
         boot,evt,*replies=[json.loads(line[1:]) for line in lines]
         self.assertEqual(boot['cmd'],'boot')
-        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.9.1'))
+        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.9.2'))
         self.assertNotIn('topic',boot['data']['cloud'])
         self.assertFalse(boot['data']['first_light_locked'])
         self.assertFalse(boot['data']['ledpwr'])
@@ -108,7 +108,7 @@ class ConsoleTest(unittest.TestCase):
         self.assertTrue(all(x.startswith(b'@') for x in lines))
         boot,*replies=[json.loads(line[1:]) for line in lines]
         self.assertEqual(boot['cmd'],'boot')
-        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.9.1'))
+        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.9.2'))
         self.assertEqual(boot['data']['source'],'saved' if prefix else 'autoplay')
         self.assertTrue(boot['data']['greeting_pending'])
         self.assertFalse(boot['data']['ledpwr'])
