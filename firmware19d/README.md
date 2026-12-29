@@ -1,6 +1,16 @@
-# D1-19D · 点阵屏固件 v0.8.0
+# D1-19D · 点阵屏固件 v0.9.1
 
 适用于 D1-06G 样板 B01，ESP32-S3 N8R2，48 × 16 红色点阵，固件标识 D1-19D-B01。应用分区升级沿用原存储布局。
+
+## v0.9.1 唤醒和远程发字
+
+[五台样品使用与开发手册](../docs/D1-20D.md) 汇总了手机操作、平台配置、固件构建和验收结果。信箱屏只接收固定 MQTT 唤醒消息。由设备主动取得文字，原 MQTT 直发文字不再生效。只有明确未配置信箱的旧设备仍保留原接收方式。信箱文字写入失败最多追加两次重试，仍遵守原有停屏和供电条件。
+
+## v0.9.0 点阵信箱
+
+屏幕完成单板配置并联网校时后，在文字播放时按住侧键约 2 秒，看到「松手」后松开。屏幕显示「取码中」，随后显示 6 位随机码。每个新成员各取一次码。短按取消，连续按住约 5 秒仍进入原配网流程。未安装单板凭据时保留原有功能。
+
+[部署、回执含义和实板验收](../docs/D1-20C.md) 包含设备初始化与微信成员加入的区别。样品 A 的升级和实测结果见[单板联调记录](../docs/D1-20C-1.md)。原有板级供电条件、升级约束和游戏操作不变。
 
 ## v0.8.0 手柄兼容性
 
@@ -67,7 +77,7 @@
 
 ## 构建和排查
 
-- 在源码包根目录使用 PowerShell 运行 `.\firmware19d\build-19d.ps1 -Project (Resolve-Path .\firmware19d).Path -Out D:\D1-build\v080`，默认使用 D:\LED_D1\sdk07 中的 ESP-IDF v6.0.1 和 Python 3.12。可用 -SdkRoot 与 -Out 指定已有环境和英文构建目录。固件使用 firmware19d/font/matrix16.bin，重新生成字库时另需 docs 下的 Matrix16 原字库。构建输入清单保存在输出目录 inputs 下。
-- 此包的 app.bin 仅适用于已确认分区表且运行 ota_0 的同配置 B01，起始偏移 0x20000。它不含引导程序、分区表和 NVS。禁止当作 0 地址整片镜像。更新前确认设备、当前槽和电源已安全关闭，避免整片擦除。
+- 在源码包根目录使用 PowerShell 运行 `.\firmware19d\build-19d.ps1 -Project (Resolve-Path .\firmware19d).Path -Out D:\D1-build\v091`，默认使用 D:\LED_D1\sdk07 中的 ESP-IDF v6.0.1 和 Python 3.12。可用 -SdkRoot 与 -Out 指定已有环境和英文构建目录。固件使用 firmware19d/font/matrix16.bin，重新生成字库时另需 docs 下的 Matrix16 原字库。构建输入清单保存在输出目录 inputs 下。
+- 构建输出的 led_matrix_demo.bin 仅适用于已确认分区表且运行 ota_0 的同配置 B01，起始偏移 0x20000。它不含引导程序、分区表和 NVS。禁止当作 0 地址整片镜像。更新前确认设备、当前槽和电源已安全关闭，避免整片擦除。
 - USB 串口 115200。status 观察 boot_checks、usb.paused、usb.pauses、usb_drain、fault_count、wifi.ui、display.business 和 cloud；fps 检查扫描频率。USB 维护配网见 service/USB-Setup.cmd，仅在串口空闲时使用。测试方法见 host_sim/README.md。
 - 主机真正进入挂起时会暂停显示和无线。原供电稳定返回、放电与保护检查通过后，同一托管会话自动恢复。真实电气故障、手动关灯和换源不自动重试。USB 电源状态测试只能否决主机许可，不能模拟合格电源。
