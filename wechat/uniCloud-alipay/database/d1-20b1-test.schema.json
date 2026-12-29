@@ -1,0 +1,27 @@
+{
+  "bsonType": "object",
+  "required": [
+    "until"
+  ],
+  "permission": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  },
+  "properties": {
+    "_id": {
+      "description": "服务端生成的隔离键"
+    },
+    "uid": {
+      "bsonType": "string"
+    },
+    "marker": {
+      "bsonType": "string"
+    },
+    "until": {
+      "bsonType": "timestamp",
+      "description": "失效时刻，单位为 Unix 毫秒"
+    }
+  }
+}

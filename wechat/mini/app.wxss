@@ -1,0 +1,21 @@
+page {
+  background: #f7f8f5;
+  color: #1e2421;
+  font: 30rpx/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+view, button, input { box-sizing: border-box; }
+button {
+  padding: 0;
+  margin: 0;
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 86rpx;
+  border: 1px solid #dfe4df;
+  border-radius: 22rpx;
+  background: #fff;
+  color: #232926;
+}
+button::after { border: 0; }
+button.button-hover { opacity: .75; }
+button[disabled] { color: #87928d; background: #f4f5f3; }
+.mono { font-family: Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }

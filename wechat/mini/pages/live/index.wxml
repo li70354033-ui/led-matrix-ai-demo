@@ -1,0 +1,77 @@
+<view class="screen">
+  <view class="line">
+    <view class="brand">
+      <view class="logo" aria-hidden="true">
+        <view class="row" wx:for="{{dots}}" wx:key="idx" wx:for-item="row">
+          <view class="dot {{bit.on ? 'lit' : ''}}" wx:for="{{row.bits}}" wx:for-item="bit" wx:key="col"></view>
+        </view>
+      </view>
+      <text class="heading">共享模拟屏</text>
+    </view>
+    <text class="mono muted">D1-20B-3</text>
+  </view>
+  <view class="hint">仅连接电脑上的模拟屏。请使用示例文字，勿填写私人信息。</view>
+
+  <view wx:if="{{!who}}" class="panel">
+    <view class="title">微信身份</view>
+    <view class="body">验证后输入加入码，即可与其他成员在同一台屏上发字。</view>
+    <button class="primary" bindtap="login" loading="{{busy === 'login'}}" disabled="{{busy !== '' || !configured}}">验证微信身份</button>
+    <view class="note warn" wx:if="{{!configured}}">测试服务尚未配置。</view>
+    <view class="note warn" wx:if="{{notice}}">{{notice}}</view>
+  </view>
+
+  <block wx:else>
+    <view class="line account">
+      <view>
+        <text class="state">已核验</text>
+        <text class="mono alias">{{who}}</text>
+      </view>
+      <button class="compact" bindtap="refresh" loading="{{busy === 'list'}}" disabled="{{busy !== ''}}">刷新</button>
+    </view>
+    <view class="note {{problem ? 'warn' : 'ok'}}" wx:if="{{notice && !section}}">{{notice}}</view>
+
+    <block wx:if="{{loaded}}">
+      <view class="panel" wx:if="{{active}}">
+        <view class="line">
+          <text class="title">已加入的屏</text>
+          <button class="compact release" bindtap="unbind" loading="{{busy === 'unbind'}}" disabled="{{busy !== ''}}">退出共享</button>
+        </view>
+        <view wx:if="{{mine.length > 1}}" class="switcher">
+          <button wx:for="{{mine}}" wx:key="id" data-id="{{item.id}}" bindtap="selectMine" class="option mono {{active.id === item.id ? 'selected' : ''}}" disabled="{{busy !== ''}}">{{item.id}}</button>
+        </view>
+        <view class="reading">
+          <view class="line label"><text class="mono">{{active.id}}</text><text>{{active.members}} 人共享</text></view>
+          <view class="message {{active.screen ? '' : 'blank'}}">{{active.screen || '空屏'}}</view>
+        </view>
+        <view class="body">屏上显示最后一次成功发送的文字。点「读取」查看更新。</view>
+        <input type="text" value="{{draft}}" bindinput="editDraft" disabled="{{busy !== ''}}" maxlength="6" placeholder="输入 1–6 个字，如 你好" confirm-type="done" />
+        <view class="actions">
+          <button class="primary" bindtap="display" loading="{{busy === 'display'}}" disabled="{{busy !== ''}}">发字并回读</button>
+          <button bindtap="read" loading="{{busy === 'read'}}" disabled="{{busy !== ''}}">读取</button>
+        </view>
+        <view class="note {{problem ? 'warn' : 'ok'}}" wx:if="{{notice && section === 'mine'}}">{{notice}}</view>
+      </view>
+
+      <button class="secondary" wx:if="{{active}}" bindtap="toggleJoin" disabled="{{busy !== ''}}">{{joining ? '取消加入' : '加入另一台'}}</button>
+      <view class="panel" wx:if="{{!active || joining}}">
+        <view class="title">加入共享屏</view>
+        <view class="body">在电脑上点目标屏的「按键出码」，输入 6 位加入码即可。</view>
+        <input class="mono" type="number" password="{{true}}" value="{{code}}" bindinput="editCode" disabled="{{busy !== ''}}" maxlength="6" placeholder="6 位加入码" confirm-type="done"/>
+        <button class="primary" bindtap="bindScreen" loading="{{busy === 'bind'}}" disabled="{{busy !== ''}}">加入共享屏</button>
+        <view class="note {{problem ? 'warn' : 'ok'}}" wx:if="{{notice && section === 'bind'}}">{{notice}}</view>
+      </view>
+
+      <view class="panel">
+        <button class="fold" bindtap="toggleTest" disabled="{{busy !== ''}}">内测 · 访问权限 <text>{{testing ? '收起 −' : '展开 ＋'}}</text></button>
+        <block wx:if="{{testing}}">
+          <view class="body">输入你尚未加入、已有其他成员的模拟屏编号，检查读取、发字和退出权限。</view>
+          <input class="mono" value="{{target}}" bindinput="editTarget" disabled="{{busy !== ''}}" maxlength="6" placeholder="未加入的模拟屏编号" confirm-type="done"/>
+          <button bindtap="check" loading="{{busy === 'check'}}" disabled="{{busy !== '' || !target}}">检查访问权限</button>
+          <view class="note {{problem ? 'warn' : 'ok'}}" wx:if="{{notice && section === 'check'}}">{{notice}}</view>
+        </block>
+      </view>
+    </block>
+    <button class="exit" bindtap="leave" disabled="{{busy !== ''}}">退出本次验证</button>
+    <view class="hint">退出验证只清除本机登录状态，保留已加入的共享屏。</view>
+  </block>
+</view>

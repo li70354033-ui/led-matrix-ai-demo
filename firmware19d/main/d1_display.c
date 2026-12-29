@@ -19,7 +19,7 @@ static d1_pattern_t test;
 static bool pending, use_scanner, from_cloud, probe;
 static int64_t probe_at, saved_elapsed;
 static bool saved_paused;
-static uint32_t content_id;
+static uint32_t content_id, incoming_id;
 
 /* The overlay owns neither the base pixels nor their time origin. Status and
  * snapshots keep inspecting the underlying content for autoplay safety. */
@@ -63,7 +63,7 @@ static void ui_zero(void *buf, size_t n)
 
 static bool ui_private(void)
 {
-    return ui.kind == D1_UI_AP;
+    return ui.kind == D1_UI_AP || ui.kind == D1_UI_MAILBOX;
 }
 
 static bool ui_digits(const char *s, unsigned n)
@@ -188,7 +188,7 @@ static void ui_handoff(uint32_t committed)
     }
     if (scrub && ui_ticket_passed(committed, scrub_ticket)) {
         // The replacement has reached the front. Overwrite the former front,
-        // which may still contain the previous hotspot address, even for a static next scene.
+        // which may still contain a private prompt, even for a static next scene.
         scrub = false;
         scrub_ticket = 0;
         pending = true;
@@ -258,7 +258,8 @@ static bool publish(void)
 
 static bool set_overlay(d1_ui_kind_t kind, const char *a, const char *b, unsigned value, const uint8_t *game)
 {
-    if (!lock || (game ? kind!=D1_UI_GAME : (unsigned)kind>D1_UI_TEXT)) return false;
+    if (!lock || (game ? kind!=D1_UI_GAME :
+                  ((unsigned)kind>D1_UI_TEXT && kind!=D1_UI_MAILBOX))) return false;
     if (kind != D1_UI_NONE) {
         // The controller serializes all brightness transitions. In addition,
         // refuse a live high-duty start; never acquire a bus mutex under lock.
@@ -275,6 +276,16 @@ static bool set_overlay(d1_ui_kind_t kind, const char *a, const char *b, unsigne
     case D1_UI_TEXT:
         if (!a || !*a || strlen(a)>12) return false;
         label=a;
+        break;
+    case D1_UI_MAILBOX:
+        // The font guarantees 8 columns per printable ASCII character.
+        // Never convert to an integer: each position, including zero, matters.
+        if (!a) return false;
+        if (!strcmp(a,"WAIT")) label="取码中";
+        else if (!strcmp(a,"OFF")) label="未联网";
+        else if (!strcmp(a,"RETRY")) label="请重试";
+        else if (ui_digits(a,6)) label=a;
+        else return false;
         break;
     case D1_UI_GAME:
         if (!game) return false;
@@ -304,8 +315,15 @@ static bool set_overlay(d1_ui_kind_t kind, const char *a, const char *b, unsigne
         return true;
     }
     if (probe || test.id) {
+        if (kind==D1_UI_MAILBOX) ui_zero(ink,sizeof(ink));
         xSemaphoreGive(lock);
         return false;
+    }
+    if (kind==D1_UI_MAILBOX && ui.kind==kind && img.bytes==ui.label.bytes &&
+        !memcmp(ink,ui.ink,img.bytes)) {
+        ui_zero(ink,sizeof(ink));
+        xSemaphoreGive(lock);
+        return true;
     }
     if (game && ui.kind==D1_UI_GAME && !memcmp(ui.frame,game,96)) {
         xSemaphoreGive(lock);
@@ -331,6 +349,7 @@ static bool set_overlay(d1_ui_kind_t kind, const char *a, const char *b, unsigne
     return_ticket = 0;
     if (label) {
         memcpy(ui.ink, ink, img.bytes);
+        if (kind==D1_UI_MAILBOX) ui_zero(ink,sizeof(ink));
         ui.label = img;
         ui.label.pixels = ui.ink;
     }
@@ -344,7 +363,7 @@ static bool set_overlay(d1_ui_kind_t kind, const char *a, const char *b, unsigne
         ui_clock(ui.frame,value);
     } else if (kind == D1_UI_BOOT || kind == D1_UI_HOLD) {
         ui_progress(ui.frame,kind==D1_UI_HOLD,value);
-    } else if (kind == D1_UI_TEXT) {
+    } else if (kind == D1_UI_TEXT || kind == D1_UI_MAILBOX) {
         (void)d1_render_frame(&ui.label,NULL,0,ui.frame);
     }
     pending = true;
@@ -454,6 +473,7 @@ void d1_display_status(d1_display_status_t *out)
     out->selftest=probe;
     out->cloud=from_cloud && !probe && !test.id;
     out->content_id=probe ? 0 : content_id;
+    out->incoming_id=out->cloud ? incoming_id : 0;
     ui_handoff(d1_scan_committed(&out->committed_id));
     out->paused=paused_at!=0;
     out->speed=motion.speed;
@@ -486,7 +506,9 @@ static const char *set_text(const uint8_t *str, size_t len, bool cloud,const d1_
     if (rc==D1_RENDER_OK) {
         if (cloud) motion=movie(src.width,play,true);
         else motion.gap=d1_render_default_motion.gap;
-        test.id=0; from_cloud=cloud; begin(); publish();
+        test.id=0; from_cloud=cloud; begin();
+        incoming_id=cloud ? content_id : 0;
+        publish();
     }
     xSemaphoreGive(lock);
     return rc==D1_RENDER_OK?NULL:d1_render_reason(rc);

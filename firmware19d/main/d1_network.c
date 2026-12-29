@@ -69,7 +69,8 @@ typedef struct {
     bool raw, pressed, held;
     int64_t changed, began, down;
 } d1_key_t;
-typedef enum { NO_KEY, SHORT_KEY, LONG_KEY } key_event_t;
+typedef enum { NO_KEY, SHORT_KEY, LONG_KEY, MAILBOX_KEY } key_event_t;
+static bool mailbox_window(int64_t ms) { return ms >= 1500 && ms < 4000; }
 static key_event_t sample_key(d1_key_t *key, bool low, int64_t t)
 {
     if (key->raw != low) {
@@ -78,7 +79,12 @@ static key_event_t sample_key(d1_key_t *key, bool low, int64_t t)
     }
     if (key->pressed != low && t - key->changed >= 30) {
         key->pressed = low;
-        if (!low) return key->held || key->changed - key->began >= 600 ? NO_KEY : SHORT_KEY;
+        if (!low) {
+            int64_t ms = key->changed - key->began;
+            if (key->held) return NO_KEY;
+            if (mailbox_window(ms)) return MAILBOX_KEY;
+            return ms < 600 ? SHORT_KEY : NO_KEY;
+        }
         key->held = false;
         key->began = key->changed;
         key->down = t;
@@ -690,6 +696,12 @@ static void step(int64_t t)
     net.status.hold_pct = !net.key.pressed ? 0 : net.key.held ? 100 :
                           (unsigned)((t - net.key.down) / 50);
     if (net.status.hold_pct > 100) net.status.hold_pct = 100;
+    // Use the same raw edge times as sample_key, including release debounce.
+    net.status.mailbox_window = net.key.pressed && !net.key.held &&
+        mailbox_window((net.key.raw ? t : net.key.changed) - net.key.began);
+    if (key == MAILBOX_KEY && cmd == NONE && net.status.allowed && net.mode != AP &&
+        !net.temporary && !net.status.trial && !net.status.cloud_trial)
+        ++net.status.mailbox_seq;
     if (key == SHORT_KEY) {
         if (net.mode != AP) ++net.status.short_seq;
         else if (cmd==NONE && net.temporary && !net.status.trial) cmd=EXIT_AP;

@@ -348,6 +348,15 @@ static void config_test(void)
     assert(k.began==6200);
     assert(sample_key(&k,true,6500)==NO_KEY && sample_key(&k,true,6530)==NO_KEY);
     assert(sample_key(&k,false,7500)==NO_KEY && sample_key(&k,false,7530)==NO_KEY);
+    static const int ms[]={599,600,1499,1500,2000,3999,4000,4999};
+    for (unsigned i=0;i<sizeof(ms)/sizeof(ms[0]);++i) {
+        d1_key_t button={0};
+        assert(sample_key(&button,true,0)==NO_KEY && sample_key(&button,true,30)==NO_KEY);
+        assert(sample_key(&button,false,ms[i])==NO_KEY);
+        key_event_t expected=ms[i]<600?SHORT_KEY:ms[i]>=1500 && ms[i]<4000?MAILBOX_KEY:NO_KEY;
+        assert(sample_key(&button,false,ms[i]+30)==expected);
+        assert(sample_key(&button,false,ms[i]+80)==NO_KEY);
+    }
 }
 
 static d1_network_status_t advance(int ms)
@@ -657,6 +666,7 @@ static void phone_keys(void)
     press_sw1(3000);
     press_sw1(4900);
     assert(!active && sessions==1 && advance(1).short_seq==1);
+    assert(advance(1).mailbox_seq==2);
     assert(d1_network_enter_ap()==ESP_ERR_INVALID_STATE);
     press_sw1(5000);
     assert(!strcmp(advance(1).ap_ssid,"D1-0002") && sessions==2 && preparations==2);

@@ -27,3 +27,14 @@ sdkconfig.old
 # Keep tracked font files and binary test fixtures.
 /.local/
 b01.sha256
+
+# Private per-board setup, generated clients and local service outputs.
+*.dpapi
+devices.json
+registry.json
+project.private.config.json
+*.local.*
+/vault/
+/client/
+/out/
+D1-Mailbox-*.zip*

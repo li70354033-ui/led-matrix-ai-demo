@@ -212,9 +212,20 @@ esp_err_t d1_store_save_config(const d1_network_config_t *c){
 static d1_setup_view_t fake_setup;
 static bool live_panel, provisioned;
 static unsigned clicked,grants,exits,clients;
+static unsigned mailbox_releases;
+static bool mailbox_on, mailbox_live;
+bool d1_mailbox_enabled(void){return mailbox_on;}
+bool d1_mailbox_provision(char *params){(void)params;return false;}
+void d1_mailbox_request(void){mailbox_live=true;}
+void d1_mailbox_cancel(void){mailbox_live=false;}
+bool d1_mailbox_overlay(char text[7]){
+    if(mailbox_live) memcpy(text,"001234",7);
+    return mailbox_live;
+}
 void d1_network_get_status(d1_network_status_t *s){
     *s=(d1_network_status_t){.mode=fake_setup.active?"ap":flow?"sta":"off",.reason="mock",.cloud="off",.trial=trial,
         .has_wifi=provisioned,.connected=provisioned&&!fake_setup.active,.hold_pct=hold_pct,.short_seq=clicked,.allowed=flow&&!denied,.clients=clients,
+        .mailbox_seq=mailbox_releases,.mailbox_window=hold_pct>=30&&hold_pct<80,
         .last_trial=trial?"pending":"none"};
     if (provisioned) {
         strcpy(s->topic,"LED002");
@@ -326,6 +337,7 @@ static void mock_nearby(char *action)
 }
 static int transports(bool restore)
 {
+    uint32_t accepted=0;
     char buf[D1_RESPONSE_BYTES],line[2*D1_RENDER_MAX_TEXT+100];
     flow=true;
     if(restore){
@@ -351,6 +363,9 @@ static int transports(bool restore)
             if(!live_panel){live_panel=true;intro_pending=true;}
             if(!strcmp(arg,"bound"))provisioned=true;
             if(!strcmp(arg,"key"))++clicked;
+            if(!strcmp(arg,"enable_mailbox"))mailbox_on=true;
+            if(!strcmp(arg,"release")){hold_pct=0;++mailbox_releases;}
+            if(!strcmp(arg,"expire"))mailbox_live=false;
             if(!strncmp(arg,"pad ",4)){
                 if(!joy_enabled)abort();
                 joy.connected=true;joy.buttons=(uint8_t)atoi(arg+4);++joy.seq;
@@ -379,6 +394,13 @@ static int transports(bool restore)
             if(!strcmp(arg,"exit"))memset(&fake_setup,0,sizeof(fake_setup));
             if(!strcmp(arg,"radio")&&!d1_control_prepare_radio())abort();
             panel_tick();status("panel");
+        } else if(!strncmp(line,":mail ",6)){
+            const char *err=d1_mailbox_accept((const uint8_t*)line+6,strlen(line+6),&accepted);
+            start("mail",err);finish();
+        } else if(!strcmp(line,":receipt")){
+            bool shown,saved_ok;
+            d1_mailbox_receipt(accepted,&shown,&saved_ok);
+            start("receipt",NULL);put("\"shown\":%s,\"saved\":%s",tf(shown),tf(saved_ok));finish();
         } else if(!strncmp(line,":msg ",5)){
             const char *err=d1_cloud_receive((const uint8_t*)line+5,strlen(line+5));
             start("message",err);finish();

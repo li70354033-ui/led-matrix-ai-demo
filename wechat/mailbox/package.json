@@ -1,0 +1,7 @@
+{
+  "name": "d1-mailbox",
+  "version": "0.9.1",
+  "private": true,
+  "main": "index.js",
+  "cloudfunction-config": { "runtime": "Nodejs18", "timeout": 12, "path": "/d1/device" }
+}

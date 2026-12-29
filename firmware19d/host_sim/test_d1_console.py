@@ -59,7 +59,7 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual([x[:1] for x in lines],[b'@',b'!']+[b'@']*len(commands))
         boot,evt,*replies=[json.loads(line[1:]) for line in lines]
         self.assertEqual(boot['cmd'],'boot')
-        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.8.0'))
+        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.9.1'))
         self.assertNotIn('topic',boot['data']['cloud'])
         self.assertFalse(boot['data']['first_light_locked'])
         self.assertFalse(boot['data']['ledpwr'])
@@ -108,11 +108,91 @@ class ConsoleTest(unittest.TestCase):
         self.assertTrue(all(x.startswith(b'@') for x in lines))
         boot,*replies=[json.loads(line[1:]) for line in lines]
         self.assertEqual(boot['cmd'],'boot')
-        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.8.0'))
+        self.assertEqual((boot['data']['build'],boot['data']['fw']),('D1-19D-B01','0.9.1'))
         self.assertEqual(boot['data']['source'],'saved' if prefix else 'autoplay')
         self.assertTrue(boot['data']['greeting_pending'])
         self.assertFalse(boot['data']['ledpwr'])
         return replies
+
+    def test_mailbox_key_is_private_and_text_only(self):
+        hold=(':panel hold 40',':panel release')
+        p=self.flow(*PANEL_START[:4],*hold,':panel enable_mailbox',*hold,'fb',
+                    ':panel key',':tick 50',':panel key',*hold,':panel key',*hold,
+                    ':panel key',*hold,':panel expire',':tick 50',':stats')[4:]
+        self.assertEqual([r['data']['wifi']['ui'] for r in p[:5]],['hold','idle','idle','hold','mailbox'])
+        self.assertEqual(p[5]['data']['hex'],'00'*96)
+        self.assertEqual(p[6]['data']['display']['business'],'text')
+        self.assertEqual(p[7]['data']['display']['bright'],15)
+        self.assertEqual(p[10]['data']['wifi']['ui'],'clock')
+        self.assertEqual(p[13]['data']['display']['business'],p[11]['data']['display']['business'])
+        self.assertEqual(p[16]['data']['wifi']['ui'],'mailbox')
+        self.assertEqual(p[17]['data']['wifi']['ui'],'idle')
+        self.assertEqual(p[-1]['data']['writes'],0)
+
+    def test_mailbox_receipt_tracks_saved_text_and_scan_commit(self):
+        p=self.flow(*PANEL_START[:4],':panel enable_mailbox',':mail A🙂',':receipt',
+                    ':tick 25',':receipt',':tick 350',':receipt',':stats',
+                    ':panel hold 40',':panel release',':receipt',':panel key',':tick 50',':receipt',
+                    ':panel key',':receipt',':msg NEW',':receipt')
+        results=[(r['data']['shown'],r['data']['saved']) for r in p if r['cmd']=='receipt']
+        self.assertEqual(results,[(False,False),(False,True),(True,True),(False,True),
+                                  (True,True),(False,True),(False,False)])
+        self.assertEqual(p[11]['data']['stored_bytes'],2) # rendered and saved as A?
+        q=self.flow(*PANEL_START[:4],':panel fail_save',':mail B',':tick 25',':tick 350',':receipt')
+        self.assertEqual(q[-1]['data'],dict(shown=True,saved=False))
+
+    def test_mailbox_storage_retries_twice_with_delay_then_stops(self):
+        start=(*PANEL_START[:4],':panel fail_save',':mail AB',':tick 25',':tick 350')
+        # A 350 ms resume tick includes a further 70 ms to prime the scanner.
+        before_retry=f':tick {3000-350-70-1}'
+        for recover in (True,False):
+            with self.subTest(recover=recover):
+                p=self.flow(*start,':receipt',before_retry,':tick 1',':tick 350',':receipt',
+                            ':panel recover' if recover else 'status',before_retry,':tick 1',':tick 350',
+                            ':receipt',':panel recover',':tick 30000',':stats',':receipt',
+                            restore='X')[len(start):]
+                for index in (0,4):
+                    self.assertEqual(p[index]['data'],dict(shown=True,saved=False))
+                for index in (1,6):
+                    self.assertEqual(p[index]['data']['store'],'pending')
+                    self.assertTrue(p[index]['data']['ledpwr'])
+                    self.assertFalse(p[index+1]['data']['ledpwr'])
+                self.assertEqual(p[11]['data']['store'],'saved' if recover else 'write_failed')
+                for index in (9,13):
+                    self.assertEqual(p[index]['data'],dict(shown=True,saved=recover))
+                self.assertEqual((p[12]['data']['writes'],p[12]['data']['stored_bytes']),
+                                 (1,2) if recover else (0,1))
+
+    def test_mailbox_retry_latest_wins_and_legacy_writes_stay_single_attempt(self):
+        start=(*PANEL_START[:4],':panel fail_save',':mail OLD',':tick 25',':tick 350')
+        for replacement in (':mail AB',':msg AB'):
+            with self.subTest(replacement=replacement):
+                p=self.flow(*start,replacement,':tick 25',':tick 350',':tick 3000',':tick 350',':panel recover',
+                            ':tick 3000',':tick 350',':tick 6000',':stats',':receipt')[len(start):]
+                self.assertTrue(p[0]['ok'])
+                mailbox=replacement.startswith(':mail')
+                self.assertEqual((p[-2]['data']['writes'],p[-2]['data']['stored_bytes']),
+                                 (1,2) if mailbox else (0,0))
+                self.assertEqual(p[-1]['data'],dict(shown=mailbox,saved=mailbox))
+        p=self.flow(*start,':panel ap',':panel grant',':panel recover',':tick 3000',
+                    phone('save','A'),*PANEL_RESUME,':tick 6000',':stats',':receipt')[len(start):]
+        self.assertTrue(p[4]['ok'])
+        self.assertEqual((p[-2]['data']['writes'],p[-2]['data']['stored_bytes']),(1,1))
+        self.assertTrue(p[-2]['data']['phone'])
+        self.assertEqual(p[-1]['data'],dict(shown=False,saved=False))
+
+    def test_mailbox_retry_respects_stop_game_and_power_gates(self):
+        start=(*PANEL_START[:4],':panel fail_save',':mail AB',':tick 25',':tick 350',':panel recover')
+        for stop in ('ledpwr off',':ota 1',':fault',':panel suspend'):
+            with self.subTest(stop=stop):
+                p=self.flow(*start,stop,':tick 3100',':tick 3000',':stats',':receipt')
+                self.assertEqual(p[-2]['data']['writes'],0)
+                self.assertFalse(p[-1]['data']['saved'])
+        p=self.flow(*start,':panel key',':panel key',':tick 3100',':stats',
+                    ':panel key',':tick 250',':tick 350',':stats',':receipt')
+        self.assertEqual(p[-6]['data']['writes'],0)
+        self.assertEqual(p[-2]['data']['writes'],1)
+        self.assertTrue(p[-1]['data']['saved'])
 
     def test_radio_and_saved_binding_only_on_explicit_wired_status(self):
         rows=self.flow('status',':panel bound','status',':http status',':panel ap','status',':http status')

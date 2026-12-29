@@ -33,7 +33,7 @@ class TestMonitor(unittest.TestCase):
             with self.assertRaises(ValueError):watch.read(port,stop,cmd)
         self.assertEqual(port.writes,[b'status\n',b'pad\n'])
     def test_supported_firmware(self):
-        for fw in ('0.6.1','0.6.2','0.7.0','0.8.0'):
+        for fw in ('0.6.1','0.6.2','0.7.0','0.8.0','0.9.0','0.9.1'):
             with self.subTest(fw=fw):
                 port=FakePort(dict(fw=fw,build='D1-19D-B01',wifi={},cloud={},display=dict(business='text'),
                               boot_checks=True,internal_free=80000,internal_min=71111,internal_largest=70000,

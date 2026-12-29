@@ -1,0 +1,10 @@
+{
+  "bsonType": "object",
+  "permission": { "read": false, "create": false, "update": false, "delete": false },
+  "required": ["version", "snapshot"],
+  "properties": {
+    "_id": { "description": "共享点阵屏" },
+    "version": { "bsonType": "int" },
+    "snapshot": { "bsonType": "string", "description": "设备成员关系、临时码摘要、最新文字和设备回执" }
+  }
+}

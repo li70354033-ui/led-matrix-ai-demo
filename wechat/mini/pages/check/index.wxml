@@ -1,0 +1,71 @@
+<view class="screen">
+  <view class="line">
+    <view class="brand">
+      <view class="logo" aria-hidden="true">
+        <view class="row" wx:for="{{dots}}" wx:key="idx" wx:for-item="row">
+          <view class="dot {{bit.on ? 'lit' : ''}}" wx:for="{{row.bits}}" wx:for-item="bit" wx:key="col"></view>
+        </view>
+      </view>
+      <text class="heading">双账号验证</text>
+    </view>
+    <text class="build mono">D1-20B-1</text>
+  </view>
+
+  <view class="panel">
+    <view class="line">
+      <text class="title">微信身份</text>
+      <text class="state {{who ? 'ok' : ''}}">{{who ? '已核验' : (busy === 'login' ? '验证中' : '未核验')}}</text>
+    </view>
+    <view class="reading">
+      <view>
+        <view class="secretLabel">本次测试代号</view>
+        <view class="identity mono">{{who || '············'}}</view>
+      </view>
+      <button wx:if="{{who}}" class="copy" bindtap="copy">复制代号</button>
+    </view>
+    <view class="meta">
+      <text>微信临时凭证</text><text>{{credential}}</text>
+    </view>
+    <view class="meta">
+      <text>测试服务</text><text>{{service}}</text>
+    </view>
+    <view wx:if="{{checked}}" class="meta">
+      <text>最近检查</text><text class="mono">{{checked}}</text>
+    </view>
+    <view wx:if="{{notice}}" class="note {{problem ? 'warn' : ''}}" aria-live="polite">{{notice}}</view>
+    <button class="primary" loading="{{busy === 'login'}}" disabled="{{busy !== ''}}" bindtap="login">{{who ? '重新验证身份' : (configured ? '验证微信身份' : '检测微信临时凭证')}}</button>
+    <view class="fine">仅在点击后使用微信身份进行内测。这里无法操作真实点阵屏。</view>
+  </view>
+
+  <block wx:if="{{who}}">
+    <view class="panel">
+      <view class="line">
+        <text class="title">我的测试数据</text>
+        <text class="mono mark">{{marker || '—'}}</text>
+      </view>
+      <view class="body">先写入一条随机标记，再读取并核对。重新登录后也可读取。</view>
+      <view class="actions">
+        <button bindtap="own" data-action="write" loading="{{busy === 'write'}}" disabled="{{busy !== ''}}">写入</button>
+        <button bindtap="own" data-action="read" loading="{{busy === 'read'}}" disabled="{{busy !== ''}}">读取</button>
+        <button bindtap="own" data-action="clear" loading="{{busy === 'clear'}}" disabled="{{busy !== ''}}">清除</button>
+      </view>
+      <view class="note {{markerWarning ? 'warn' : ''}}" wx:if="{{markerResult}}" aria-live="polite">{{markerResult}}</view>
+    </view>
+
+    <view class="panel">
+      <view class="title">账号隔离检查</view>
+      <view class="body">请另一位体验者先写入标记，再输入对方的测试代号。正常情况下，读取请求应被拒绝。</view>
+      <input class="mono" placeholder="12 位测试代号" value="{{other}}" maxlength="12" bindinput="edit" disabled="{{busy !== ''}}" confirm-type="done" />
+      <button bindtap="isolate" loading="{{busy === 'other'}}" disabled="{{busy !== ''}}">检查访问权限</button>
+      <view class="note {{isolationWarning ? 'warn' : 'ok'}}" wx:if="{{isolation}}" aria-live="polite">{{isolation}}</view>
+    </view>
+    <button class="exit" disabled="{{busy !== ''}}" bindtap="leave">退出本次验证</button>
+    <view class="fine end">退出会清除本机登录状态。结束内测前，请先清除自己的测试标记。</view>
+  </block>
+  <view wx:else class="guide">
+    <view class="title">两部手机如何验证</view>
+    <view class="step"><text class="mono">01</text>分别登录，核对两人的代号是否不同。</view>
+    <view class="step"><text class="mono">02</text>各自写入并读取一条测试标记。</view>
+    <view class="step"><text class="mono">03</text>交换代号，确认彼此无法读取对方数据。</view>
+  </view>
+</view>

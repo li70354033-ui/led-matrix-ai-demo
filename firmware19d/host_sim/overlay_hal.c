@@ -175,6 +175,32 @@ static void private_prompts(void)
     assert(!memcmp(blank,ui.frame,96) && !ui.label.pixels);
     commit();
     assert(!read_status().overlay_busy && !memcmp(slots[front],base.frame,96));
+    assert(!d1_display_ui(D1_UI_MAILBOX,"TOO-LONG",NULL,0));
+    assert(!d1_display_ui(D1_UI_MAILBOX,"松手",NULL,0));
+    assert(!d1_display_ui(D1_UI_MAILBOX,"12AB56",NULL,0));
+    assert(!d1_display_ui(D1_UI_MAILBOX,"12345",NULL,0));
+    assert(d1_display_ui(D1_UI_MAILBOX,"OFF",NULL,0));
+    assert(ui.label.width==48);
+    assert(d1_display_ui(D1_UI_MAILBOX,"RETRY",NULL,0));
+    assert(ui.label.width==48);
+    assert(d1_display_ui(D1_UI_MAILBOX,"WAIT",NULL,0));
+    assert(ui.label.width==48);
+    commit();
+    private_status();
+    assert(d1_display_ui(D1_UI_MAILBOX,"001234",NULL,0));
+    commit();
+    private_status();
+    assert(ui.label.width==48 && !memcmp(slots[front],ui.ink,96));
+    for (unsigned i=0;i<6;i++) {
+        unsigned lit=0;
+        for (unsigned y=0;y<16;y++) lit|=slots[front][6*y+i];
+        assert(lit);
+    }
+    assert(d1_display_ui(D1_UI_NONE,NULL,NULL,0));
+    commit();
+    update(17000);
+    assert(!memcmp(slots[0],base.frame,96) && !memcmp(slots[1],base.frame,96));
+    assert(!memcmp(blank,ui.frame,96) && !memcmp(blank,ui.ink,96));
 }
 static void commit_guard(void)
 {

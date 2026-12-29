@@ -1,0 +1,16 @@
+{
+  "bsonType": "object",
+  "permission": { "read": false, "create": false, "update": false, "delete": false },
+  "required": ["tag", "version", "owner", "binding", "screen", "proof", "expires", "tries"],
+  "properties": {
+    "_id": { "description": "仅限本轮模拟设备" },
+    "tag": { "bsonType": "string" },
+    "version": { "bsonType": "int" },
+    "owner": { "bsonType": "string" },
+    "binding": { "bsonType": "int" },
+    "screen": { "bsonType": "string" },
+    "proof": { "bsonType": "string" },
+    "expires": { "bsonType": "timestamp", "description": "认领码到期时间，Unix 毫秒" },
+    "tries": { "bsonType": "int" }
+  }
+}

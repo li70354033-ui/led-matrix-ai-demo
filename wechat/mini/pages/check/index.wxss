@@ -1,0 +1,41 @@
+.screen { max-width: 560px; margin: auto; padding: 34rpx 30rpx 64rpx; }
+.line, .meta, .brand, .row, .reading, .step, .actions {
+  display: flex;
+  align-items: center;
+}
+.line, .reading, .meta { justify-content: space-between; }
+.heading { font-weight: 700; font-size: 41rpx; }
+.build { color: #65726a; font-size: 24rpx; }
+.logo { background: #1d2420; border-radius: 18rpx; padding: 10rpx 6rpx; margin-right: 15rpx; }
+.dot { height: 6rpx; width: 6rpx; margin: 1.5rpx; border-radius: 50%; background: #3e4843; }
+.lit { background: #ff6140; }
+.panel {
+  border: 1px solid #e4e8e4;
+  border-radius: 34rpx;
+  background: white;
+  padding: 30rpx;
+  margin-top: 24rpx;
+}
+.title { font-size: 33rpx; font-weight: 650; }
+.state { color: #65726a; font-size: 25rpx; font-weight: 600; }
+.reading { background: #171c19; border-radius: 24rpx; padding: 26rpx 22rpx; margin: 22rpx 0 18rpx; }
+.secretLabel { font-size: 24rpx; color: #d9dfdc; }
+.identity { color: #ff6847; font-size: 40rpx; letter-spacing: 2rpx; margin-top: 5rpx; }
+.copy { padding: 0 18rpx; line-height: 64rpx; color: white; background: #303733; border-color: #454e48; font-size: 25rpx; }
+.meta { font-size: 27rpx; padding: 8rpx 0; }
+.meta text:first-child, .body, .note { color: #606c66; }
+.body { margin: 15rpx 0 24rpx; font-size: 27rpx; }
+.primary { margin-top: 24rpx; color: #fff; background: #da3e21; border: 0; font-size: 31rpx; }
+.fine { margin-top: 20rpx; font-size: 24rpx; color: #67736b; }
+.note { font-size: 26rpx; padding: 14rpx 18rpx; background: #f4f6f3; border-radius: 14rpx; margin-top: 14rpx; }
+.ok { color: #057251; }
+.warn { color: #ac301e; background: #fff1eb; }
+.mark { font-size: 32rpx; font-weight: bold; color: #b63720; }
+.actions button { flex: 1; }
+.actions button + button { margin-left: 12rpx; }
+input { background: #f5f6f3; line-height: 88rpx; height: 88rpx; margin-bottom: 18rpx; padding: 0 20rpx; border-radius: 20rpx; }
+.guide { padding: 39rpx 14rpx 12rpx; }
+.step { font-size: 26rpx; margin: 19rpx 0; color: #525d56; align-items: flex-start; }
+.step text { color: #b83820; margin-right: 20rpx; font-weight: 600; }
+.exit { margin-top: 32rpx; background: transparent; }
+.end { padding: 0 12rpx; }

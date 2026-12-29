@@ -1,0 +1,101 @@
+<view class="mailbox">
+  <view class="line mast">
+    <view class="brand">
+      <view class="logo" aria-hidden="true">
+        <view class="row" wx:for="{{dots}}" wx:key="idx" wx:for-item="row">
+          <view class="dot {{bit.on ? 'lit' : ''}}" wx:for="{{row.bits}}" wx:for-item="bit" wx:key="col"></view>
+        </view>
+      </view>
+      <text class="heading">点阵信箱</text>
+    </view>
+    <button wx:if="{{signedIn}}" class="compact" bindtap="refresh" loading="{{busy === 'list'}}" disabled="{{busy !== ''}}">刷新</button>
+  </view>
+  <view wx:if="{{!signedIn}}" class="panel">
+    <view class="title">给点阵屏写句话</view>
+    <view class="body">登录后，在点阵屏播放文字时按住侧键约 2 秒，看到「松手」就松开。输入屏上的 6 位码，即可和家人一起发字。</view>
+    <button class="primary" bindtap="login" loading="{{busy === 'login'}}" disabled="{{busy !== '' || !configured}}">微信登录</button>
+    <view class="note warn" wx:if="{{!configured}}">服务尚未配置。</view>
+    <view class="note warn" wx:if="{{notice}}">{{notice}}</view>
+  </view>
+  <block wx:else>
+    <view class="note {{problem ? 'warn' : 'ok'}}" wx:if="{{notice && !section}}">{{notice}}</view>
+    <view class="body" wx:if="{{!loaded && busy === 'list'}}">正在读取你的设备…</view>
+    <block wx:if="{{loaded}}">
+      <view class="panel" wx:if="{{active}}">
+        <view class="line">
+          <view class="device">
+            <picker wx:if="{{mine.length > 1}}" range="{{mine}}" range-key="label" value="{{position}}" bindchange="select" disabled="{{busy !== ''}}">
+              <view class="choice">
+                <text class="title device-name">{{active.note || active.id}}</text>
+                <text class="switch">切换 ▾</text>
+              </view>
+            </picker>
+            <view wx:else class="title device-name">{{active.note || active.id}}</view>
+          </view>
+          <view class="state {{active.online ? 'online' : ''}}"><text class="lamp"></text>{{active.online ? '近期已连接' : '暂无连接'}}</view>
+        </view>
+        <view class="line meta">
+          <view class="hint"><text class="mono" wx:if="{{active.note}}">{{active.id}} · </text>{{active.members}} 人共享</view>
+          <button class="plain" bindtap="toggleNote" disabled="{{busy !== ''}}">{{editing ? '取消' : '编辑备注'}}</button>
+        </view>
+        <view wx:if="{{editing}}" class="edit">
+          <input value="{{note}}" bindinput="editNote" disabled="{{busy !== ''}}" maxlength="16" placeholder="如 客厅（留空可清除）" confirm-type="done" />
+          <view class="line">
+            <text class="hint">仅保存在本机，勿填隐私信息。</text>
+            <button class="compact" bindtap="saveNote" disabled="{{busy !== ''}}">保存备注</button>
+          </view>
+        </view>
+
+        <view class="reading">
+          <view class="line label">
+            <text>云端最新文字</text>
+            <text class="mono" wx:if="{{active.hasText}}">{{active.time}}</text>
+          </view>
+          <scroll-view scroll-y class="long" wx:if="{{active.hasText && active.screen.length > 30}}">
+            <text class="message prose">{{active.screen}}</text>
+          </scroll-view>
+          <view wx:elif="{{active.hasText}}" class="message {{active.screen.length > 10 ? 'medium' : ''}}">{{active.screen}}</view>
+          <view wx:else class="blank">暂无文字</view>
+        </view>
+
+        <view wx:if="{{active.hasText}}" class="receipts">
+          <view class="receipt done">云端已收</view>
+          <view class="receipt {{active.received ? 'done' : ''}}">{{active.received ? '设备已接收' : '接收待确认'}}</view>
+          <view class="receipt {{active.shown ? 'done' : ''}}">{{active.shown ? '已上屏' : '上屏待确认'}}</view>
+          <view class="receipt {{active.saved ? 'done' : ''}}">{{active.saved ? '已保存' : '保存待确认'}}</view>
+        </view>
+        <view class="line meta">
+          <text class="hint">{{active.wakeHint || (tracking || busy === 'poll' ? '正在确认设备回执…' : (!active.online ? '暂未收到设备连接信号' : (active.hasText && !active.received ? '设备还没确认接收，稍后可刷新' : '回执对应上方这条文字')))}}</text>
+          <button class="plain" bindtap="read" loading="{{busy === 'read'}}" disabled="{{busy !== ''}}">刷新回执</button>
+        </view>
+        <view class="note {{problem ? 'warn' : 'ok'}}" wx:if="{{notice && section === 'device'}}">{{notice}}</view>
+
+        <view class="composer">
+          <textarea value="{{draft}}" maxlength="1024" bindinput="editDraft" disabled="{{busy !== '' && busy !== 'poll'}}" placeholder="写给这台屏的文字" cursor-spacing="80" show-confirm-bar="{{false}}" />
+          <view class="count {{size < 0 || size > 1024 ? 'bad' : ''}}">{{size < 0 ? '请去掉换行或控制字符' : size + ' / 1024 字节'}}</view>
+        </view>
+        <view wx:if="{{unsupported}}" class="note warn">输入的文字都无法显示，请换些文字。</view>
+        <view wx:elif="{{preview}}" class="preview">
+          <view class="line hint"><text>字形预览</text><text wx:if="{{replacements}}" class="bad">{{replacements}} 个字符将替换为 ?</text></view>
+          <canvas id="matrix" type="2d" class="matrix"></canvas>
+          <view wx:if="{{!canvasReady || replacements}}" class="sample">{{preview}}</view>
+        </view>
+        <button class="primary" bindtap="display" loading="{{busy === 'display'}}" disabled="{{busy !== '' || !preview || unsupported}}">发送文字</button>
+        <view class="hint help">所有成员都能看到，最后发送成功的文字会替换上一条。滚动方向和速度以屏幕设置为准。</view>
+      </view>
+
+      <button class="secondary" wx:if="{{active}}" bindtap="toggleJoin" disabled="{{busy !== ''}}">{{joining ? '取消加入' : '＋ 加入另一台'}}</button>
+      <view wx:if="{{!active || joining}}" class="panel">
+        <view class="title">加入设备</view>
+        <view class="body">播放文字时按住侧键约 2 秒，看到「松手」后松开。输入屏上的 6 位码。每人用一个新码，2 分钟内有效。</view>
+        <input class="code mono" type="number" password="{{true}}" value="{{code}}" bindinput="editCode" disabled="{{busy !== ''}}" maxlength="6" placeholder="6 位加入码" confirm-type="done" />
+        <button class="primary" bindtap="join" loading="{{busy === 'bind'}}" disabled="{{busy !== '' || code.length !== 6}}">加入设备</button>
+        <view class="note {{problem ? 'warn' : 'ok'}}" wx:if="{{notice && section === 'join'}}">{{notice}}</view>
+      </view>
+    </block>
+    <view class="footer">
+      <button wx:if="{{active}}" class="plain release" bindtap="leave" disabled="{{busy !== ''}}">退出当前设备</button>
+      <button class="plain" bindtap="logout" disabled="{{busy !== ''}}">退出登录</button>
+    </view>
+  </block>
+</view>

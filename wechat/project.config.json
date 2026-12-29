@@ -1,0 +1,25 @@
+{
+  "description": "点阵信箱 · 多人共享",
+  "miniprogramRoot": "mini/",
+  "compileType": "miniprogram",
+  "projectname": "D1-Mailbox",
+  "appid": "touristappid",
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "minified": true,
+    "postcss": true
+  },
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "tests"
+      },
+      {
+        "type": "folder",
+        "value": "uniCloud-alipay"
+      }
+    ]
+  }
+}

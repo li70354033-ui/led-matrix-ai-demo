@@ -1,0 +1,7 @@
+{
+  "name": "d1-sim-check",
+  "version": "0.2.0",
+  "private": true,
+  "main": "index.js",
+  "cloudfunction-config": { "runtime": "Nodejs18", "timeout": 30 }
+}

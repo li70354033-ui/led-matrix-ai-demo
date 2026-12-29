@@ -1,0 +1,20 @@
+{
+  "bsonType": "object",
+  "permission": { "read": false, "create": false, "update": false, "delete": false },
+  "required": ["run", "pairKey", "version", "owner", "binding", "screen", "proof", "expires", "tries", "checks", "tag", "updated"],
+  "properties": {
+    "_id": { "description": "本次测试的模拟屏" },
+    "run": { "bsonType": "string" },
+    "pairKey": { "bsonType": "string" },
+    "tag": { "bsonType": "string" },
+    "version": { "bsonType": "int" },
+    "owner": { "bsonType": "string" },
+    "binding": { "bsonType": "int" },
+    "screen": { "bsonType": "string" },
+    "proof": { "bsonType": "string" },
+    "expires": { "bsonType": "timestamp" },
+    "tries": { "bsonType": "int" },
+    "updated": { "bsonType": "timestamp" },
+    "checks": { "bsonType": "int" }
+  }
+}

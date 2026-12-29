@@ -1,0 +1,10 @@
+{
+  "name": "d1-check",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.js",
+  "cloudfunction-config": {
+    "runtime": "Nodejs18",
+    "timeout": 12
+  }
+}

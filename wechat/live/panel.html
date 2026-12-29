@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>点阵信箱 · 多人共享模拟屏</title>
+<style>
+:root{color-scheme:light;--ink:#182721;--dim:#596c63;--edge:#dbe1d9;--paper:#f5f6f1;--accent:#c84127;--live:#136147}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 "Microsoft YaHei UI","PingFang SC",sans-serif}
+main{max-width:1190px;margin:auto;padding:20px clamp(20px,4vw,52px)}
+header,.row,.tools,.brand,.trigger,.summary,.running,footer{display:flex;align-items:center;gap:12px}
+header,.row,.summary,footer{justify-content:space-between}
+header{border-bottom:1px solid var(--edge);padding-bottom:16px}
+.brand{font-weight:750;font-size:19px;gap:10px}
+.brand svg{width:38px;padding:6px;border-radius:10px;background:#142820;color:#ff6444}
+code,time,output{font-family:Consolas,"SFMono-Regular",monospace;font-variant-numeric:tabular-nums}
+header code{font-size:13px;letter-spacing:.05em;color:var(--dim)}
+.tools{gap:18px;font-size:14px}
+button{font:inherit;line-height:1.4;cursor:pointer;border-radius:10px;transition:background .14s}
+button:disabled,input:disabled{cursor:default;opacity:.62}
+button:focus-visible,input:focus-visible{outline:3px solid #ee8c66;outline-offset:3px}
+#refresh{background:white;border:1px solid #d4dcd5;color:#213d31;display:flex;align-items:center;gap:7px;padding:8px 15px}
+#refresh:hover:enabled{background:#e9f0eb}
+#refresh svg{width:16px}
+.trigger{gap:8px;cursor:pointer}
+input{appearance:none;margin:0;cursor:pointer;width:35px;height:20px;border-radius:12px;background:#89958d;padding:3px}
+input:checked{background:#16684d}
+input::after{content:"";display:block;width:14px;height:14px;border-radius:50%;background:white}
+input:checked::after{transform:translateX(15px)}
+.summary{margin:25px 0 21px;align-items:end;flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3.2vw,36px);line-height:1.22;margin-bottom:8px;letter-spacing:-.04em}
+.summary p,footer,.hint,.subtle{color:var(--dim);font-size:14px}
+.running{font-size:13px;color:var(--dim);gap:7px;min-height:23px}
+.running::before,.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:#8b978d;flex-shrink:0}
+.running.online::before,.pill.online::before{background:#178456}
+.running.error{color:#a9361d}
+.running.error::before{background:var(--accent)}
+.screens{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+article{min-width:0;background:white;border:1px solid var(--edge);border-radius:21px;padding:clamp(16px,2.3vw,26px);box-shadow:0 3px 8px #24392e05}
+h2{display:flex;align-items:center;gap:12px;font-size:22px}
+h2 code{letter-spacing:.015em}
+.notice{font-size:13px;line-height:1.5;font-weight:500;color:var(--dim);border-left:1px solid var(--edge);padding-left:12px}
+.notice.expired{color:#b6391e}
+.pill{display:flex;gap:7px;align-items:center;background:#eef0ed;color:#516257;border-radius:20px;padding:5px 12px;font-size:13px;white-space:nowrap}
+.pill.online{color:#126048;background:#def2e7}
+.display{margin:18px 0 16px;background:linear-gradient(155deg,#243530,#121d1a);padding:14px;border-radius:16px;box-shadow:inset 0 0 0 1px #12211c}
+canvas{display:block;width:100%;aspect-ratio:3 / 1;background:#090f0c;border-radius:8px}
+.caption{color:#b7c6bd;display:flex;align-items:center;gap:8px;margin-top:10px;font:12px Consolas,monospace;letter-spacing:.08em}
+.caption .bar{margin-left:auto;background:repeating-linear-gradient(to right,#658174 0 2px,transparent 2px 5px);height:7px;width:28px}
+.details{min-height:78px}
+.details strong,output{display:block;font-weight:700;color:var(--ink);line-height:1.28;margin-top:5px}
+.details strong{font-size:clamp(18px,2vw,24px);white-space:pre-wrap}
+output{font-size:clamp(28px,3.5vw,38px);letter-spacing:.11em}
+.pair{background:var(--accent);border:none;color:white;padding:12px 18px;font-size:15px;font-weight:650;white-space:nowrap}
+.pair:hover:enabled{background:#ad321b}
+.pair.alt{color:#9d341f;background:#fbeee9}
+.pair.alt:hover:enabled{background:#f8d9cd}
+.countdown{color:#b6391e;font-size:16px;font-weight:650}
+.footline{padding-top:14px;border-top:1px solid #e8ebe6;margin-top:12px;display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap}
+.footline,.hint{font-size:13px;color:var(--dim)}
+footer{margin-top:19px;flex-wrap:wrap;align-items:start;font-size:13px}
+footer p{max-width:760px}
+#end{white-space:nowrap}
+@media(max-height:740px) and (min-width:770px){
+main{padding-top:13px;padding-bottom:12px}header{padding-bottom:11px}.summary{margin:16px 0}h1{font-size:27px}
+article{padding:18px 20px}.display{padding:11px;margin:13px 0}.details{min-height:68px}.footline{margin-top:10px;padding-top:11px}footer{margin-top:14px}
+}
+@media(max-width:880px){.notice{font-size:12px;padding-left:8px}h2{gap:8px;font-size:19px}.screens{gap:12px}.pair{padding:11px 13px}.pill{font-size:12px}.subtle{font-size:13px}.footline{font-size:12px}}
+@media(max-width:769px){main{max-width:600px;padding:16px}.screens{grid-template-columns:1fr}.brand{font-size:16px}.brand svg{width:32px}.tools{gap:10px;font-size:13px}.summary{gap:8px;margin:16px 0 12px}.display{margin:12px 0;padding:11px}.details{min-height:60px}header code{display:none}#refresh{padding:8px 10px}.footline{margin-top:10px;padding-top:10px}}
+@media(max-width:390px){.brand{gap:6px}.tools{gap:8px}.brand svg{width:27px;padding:4px}#refresh svg{display:none}.pair{padding:10px}.notice{font-size:11px}.pill{padding:4px 8px}.subtle{font-size:12px}h2{font-size:17px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><svg viewBox="0 0 28 26" aria-hidden="true"><path d="M3 5h22v16H3z M3 5l11 10L25 5" stroke="currentColor" stroke-linecap="round" stroke-dasharray=".1 3.6" stroke-width="2.5" fill="none"/></svg>点阵信箱 <code>D1-20B-3</code></div>
+    <div class="tools">
+      <label class="trigger"><input id="auto" type="checkbox" role="switch" checked>自动刷新</label>
+      <button id="refresh"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8a7.2 7.2 0 1 0-.9 6M17 3v5h-5"/></svg>刷新</button>
+    </div>
+  </header>
+  <div class="summary">
+    <div><h1>多人共享模拟屏</h1><p>在想加入的屏上按键出码，手机只需输入 6 位码。每多一人加入，就再出一次码。</p></div>
+    <div class="running" id="status" role="status">正在读取模拟屏…</div>
+  </div>
+  <section class="screens" aria-label="模拟屏列表"></section>
+  <footer>
+    <p>每码限一人使用，2 分钟有效，换码后旧码立即失效。加入或过期后恢复显示最新一条测试文字。仅模拟，不连接实体屏。</p>
+    <span id="end"></span>
+  </footer>
+</main>
+<template id="screen">
+  <article>
+    <div class="row"><h2><code></code><span class="notice">模拟屏</span></h2><span class="pill">待同步</span></div>
+    <div class="display">
+      <canvas width="960" height="320" aria-hidden="true"></canvas>
+      <div class="caption">48 × 16 <span>·</span> RED LED <span class="bar"></span></div>
+    </div>
+    <div class="row details">
+      <div>
+        <div class="subtle"></div>
+        <strong></strong>
+        <output hidden></output>
+      </div>
+      <button disabled class="pair">按键出码</button>
+    </div>
+    <div class="footline"><span class="hint">请稍候</span><span class="checks"></span></div>
+  </article>
+</template>
+<script>
+'use strict'
+const $ = selector => document.querySelector(selector)
+const ids = ['SIM-01', 'SIM-02']
+const pad = n => String(n).padStart(2, '0')
+function time(ms) {
+  const d = new Date(ms)
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map(pad).join(':')
+}
+
+// Sample Windows text into a 16-row grid. For long messages, move whole columns.
+function raster(text) {
+  const letters = Array.from(text)
+  const widths = letters.map(c => /[\u4e00-\u9fff]/.test(c) ? 16 : 8)
+  const grid = document.createElement('canvas')
+  grid.width = widths.reduce((n, w) => n + w, 0)
+  grid.height = 16
+  const pen = grid.getContext('2d', { willReadFrequently:true })
+  pen.textAlign = 'center'
+  pen.fillStyle = '#fff'
+  let x = 0
+  letters.forEach((c, i) => {
+    const w = widths[i]
+    pen.font = w === 16 ? '15px "SimSun","Microsoft YaHei",sans-serif' : 'bold 13px Consolas,monospace'
+    const m = pen.measureText(c)
+    const base = 8 + ((m.actualBoundingBoxAscent || 9) - (m.actualBoundingBoxDescent || 0)) / 2
+    pen.fillText(c, x + w / 2, w === 16 ? Math.round(base) : 12, w - 1)
+    x += w
+  })
+  const rgba = pen.getImageData(0, 0, grid.width, 16).data
+  return Array.from({ length:grid.width }, (_, col) =>
+    Array.from({ length:16 }, (_, row) => rgba[4 * (row * grid.width + col) + 3] >= 90))
+}
+
+// Six fixed 8-column cells. Leave a one-dot margin around each 6 × 14 digit.
+function codeRaster(digits) {
+  const masks = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f]
+  return Array.from({ length:48 }, (_, col) => {
+    const mask = masks[digits[Math.floor(col / 8)]]
+    const x = col % 8
+    return Array.from({ length:16 }, (_, y) => {
+      if (x === 0 || x === 7 || y === 0 || y === 15) return false
+      const horizontal = x >= 2 && x <= 5 ? (y <= 2 ? 1 : y >= 13 ? 8 : y === 7 || y === 8 ? 64 : 0) : 0
+      const vertical = y < 2 || y > 13 ? 0 : x <= 2 ? (y <= 7 ? 32 : 16) : x >= 5 ? (y <= 7 ? 2 : 4) : 0
+      return !!(mask & (horizontal | vertical))
+    })
+  })
+}
+
+function matrix(canvas) {
+  const ctx = canvas.getContext('2d')
+  let text = null, isCode = false, strip = [], offset = 0, start = 0
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  function paint() {
+    ctx.clearRect(0, 0, 960, 320)
+    for (let x = 0; x < 48; x++) {
+      const index = strip.length > 48 ? (x + offset) % (strip.length + 8) : x - Math.floor((48 - strip.length) / 2)
+      for (let y = 0; y < 16; y++) {
+        const lit = strip[index]?.[y]
+        ctx.fillStyle = lit ? '#ff5738' : '#22302a'
+        ctx.beginPath()
+        ctx.arc(10 + 20*x, 10 + 20*y, lit ? 7.8 : 6.6, 0, Math.PI*2)
+        ctx.fill()
+      }
+    }
+  }
+  setInterval(() => {
+    if (document.hidden || strip.length <= 48 || motion.matches) return
+    const next = Math.max(0, Math.floor((performance.now() - start - 850) / 125)) % (strip.length + 8)
+    if (next !== offset) { offset = next; paint() }
+  }, 125)
+  return (value, asCode = false) => {
+    if (text === value && isCode === asCode) return
+    text = value
+    isCode = asCode
+    strip = asCode ? codeRaster(value) : value ? raster(value) : []
+    offset = 0
+    start = performance.now()
+    paint()
+  }
+}
+
+const auto = $('#auto')
+const refresh = $('#refresh')
+const statusLine = $('#status')
+const cards = ids.map(id => {
+  const root = $('#screen').content.firstElementChild.cloneNode(true)
+  const el = s => root.querySelector(s)
+  el('code').textContent = id
+  el('.pair').addEventListener('click', () => sync(id))
+  $('.screens').append(root)
+  return { id, el, draw:matrix(el('canvas')), data:null, pair:null, expired:false }
+})
+let busy = false, ended = false, next = 0, failures = 0, lastActive = Date.now()
+let serverTime = 0, clockOrigin = 0, until = 0, lastSync = 0
+const now = () => serverTime + performance.now() - clockOrigin
+
+function render() {
+  auto.disabled = ended
+  refresh.disabled = ended || busy
+  if (until && !ended) $('#end').textContent = '本次测试截止 ' + time(until)
+  for (const card of cards) {
+    const { data:d, el, draw } = card
+    const button = el('.pair')
+    const phrase = el('strong')
+    const code = el('output')
+    const label = el('.subtle')
+    const hint = el('.hint')
+    const pill = el('.pill')
+    const checks = el('.checks')
+    const notice = el('.notice')
+    const fresh = d && !ended && !failures
+    const remaining = Math.max(0, Math.ceil(((d?.expires || 0) - now()) / 1000))
+    const active = fresh && remaining > 0 && d.tag
+    if (card.pair && (ended || !remaining || card.pair.tag !== d?.tag || card.pair.expires <= now())) {
+      card.expired = !active && card.pair.expires <= now()
+      card.pair = null
+    }
+    const show = !!(active && card.pair)
+    code.hidden = !show
+    const digits = show ? card.pair.code : ''
+    if (code.textContent !== digits) code.textContent = digits
+    phrase.hidden = !!show
+    button.hidden = ended
+    button.disabled = !fresh || busy
+    button.textContent = active ? '按键换码' : '按键出码'
+    button.classList.toggle('alt', !!active)
+    button.setAttribute('aria-label', card.id + ' ' + button.textContent)
+    pill.textContent = ended ? '已结束' : !fresh ? '待同步' : d.members + ' 人共享'
+    pill.classList.toggle('online', fresh && d.members > 0)
+    label.classList.toggle('countdown', show)
+    notice.textContent = !fresh ? '模拟屏' : active ? (show ? '等待加入' : '已有有效码') : card.expired ? '加入码已过期' : '模拟屏'
+    notice.classList.toggle('expired', fresh && !active && card.expired)
+    checks.textContent = ''
+    if (!fresh) {
+      label.textContent = '模拟屏状态'
+      phrase.textContent = ended ? '本轮测试结束' : failures ? '暂时无法同步' : '正在连接…'
+      hint.textContent = ended ? '本轮加入码已失效' : failures ? '请刷新后重试' : '请稍候'
+      draw('')
+    } else {
+      label.textContent = show ? '加入码 · ' + pad(Math.floor(remaining / 60)) + ':' + pad(remaining % 60) : '最新文字'
+      phrase.textContent = d.screen || (d.members ? '等待手机发字' : '等待加入')
+      hint.textContent = d.updated ? (show && d.screen ? d.screen + ' · ' : '更新于 ') + time(d.updated) : '尚未发字'
+      checks.textContent = '未加入检查被拒 ' + d.checks + ' 次'
+      draw(show ? digits : d.screen || card.id, show)
+    }
+  }
+}
+
+function stop() {
+  ended = true
+  auto.checked = false
+  $('#end').textContent = ''
+  for (const card of cards) { card.data = null; card.pair = null }
+  statusLine.className = 'running'
+  statusLine.textContent = '本次联调已关闭'
+  render()
+}
+
+async function api(body) {
+  const ac = new AbortController()
+  const timer = setTimeout(() => ac.abort(), 15000)
+  try {
+    const response = await fetch('/api', {
+      method:'POST', cache:'no-store', credentials:'omit', redirect:'error', signal:ac.signal,
+      headers:{ 'Content-Type':'application/json', 'X-D1-Panel':'1' }, body:JSON.stringify(body)
+    })
+    if (response.status === 410) throw Error('closed')
+    if (response.status === 409) throw Error('conflict')
+    const data = await response.json()
+    if (!response.ok || data?.ok !== true || !Number.isFinite(data.now)) throw Error('unavailable')
+    serverTime = data.now
+    clockOrigin = performance.now()
+    return data
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function sync(id) {
+  if (ended || busy || document.hidden) return
+  if (until && now() >= until) return stop()
+  const chosen = cards.find(c => c.id === id)
+  busy = true
+  let conflict = false, pending = null
+  if (chosen) {
+    chosen.pair = null
+    chosen.expired = false
+    statusLine.textContent = '正在为 ' + id + ' 出码…'
+  }
+  render()
+  try {
+    if (chosen) {
+      try {
+        const r = await api({ action:'pair', id })
+        if (typeof r.code !== 'string' || !/^\d{6}$/.test(r.code) || !r.tag ||
+            !Number.isFinite(r.expires) || r.expires <= r.now) throw Error('invalid')
+        pending = { tag:r.tag, code:r.code, expires:r.expires }
+      } catch (err) {
+        if (err.message !== 'conflict') throw err
+        conflict = true
+      }
+    }
+    const result = await api({ action:'status' })
+    if (!Array.isArray(result.devices) || result.devices.length !== 2 || !Number.isFinite(result.until)) throw Error('invalid')
+    if (result.until <= now() || ended) return stop()
+    const data = ids.map(key => result.devices.find(d => d.id === key))
+    if (!data.every(d => d && Number.isInteger(d.members) && d.members >= 0 &&
+        d.bound === (d.members > 0) && typeof d.screen === 'string' &&
+        d.screen.length <= 6 && Number.isFinite(d.expires) && Number.isFinite(d.updated) &&
+        Number.isInteger(d.checks) && d.checks >= 0 && typeof d.tag === 'string')) throw Error('invalid')
+    if (pending) chosen.pair = pending
+    until = result.until
+    cards.forEach((card, i) => {
+      const previous = card.data
+      card.data = data[i]
+      if (data[i].expires > now() || data[i].members > previous?.members) card.expired = false
+    })
+    failures = 0
+    lastSync = time(result.now)
+    statusLine.className = 'running online'
+    statusLine.textContent = (conflict ? '状态已变化，已重新同步' : '同步于 ' + lastSync) +
+      (auto.checked ? ' · 每 10 秒刷新' : ' · 自动刷新已暂停')
+  } catch (err) {
+    if (err.message === 'closed' || ended) return stop()
+    failures++
+    statusLine.className = 'running error'
+    statusLine.textContent = '同步失败，请手动刷新。'
+  } finally {
+    busy = false
+    next = Date.now() + Math.min(120000, 10000 * 2 ** failures)
+    render()
+  }
+}
+
+function active() { lastActive = Date.now() }
+for (const event of ['pointerdown','keydown']) document.addEventListener(event, active, { passive:true })
+refresh.addEventListener('click', () => { active(); sync() })
+auto.addEventListener('change', () => {
+  active()
+  if (auto.checked) sync()
+  else if (!ended && !failures) statusLine.textContent = '同步于 ' + lastSync + ' · 自动刷新已暂停'
+})
+
+function tick() {
+  if (ended) return
+  if (until && now() >= until) return stop()
+  if (auto.checked && Date.now() - lastActive >= 20 * 60 * 1000) {
+    auto.checked = false
+    statusLine.className = 'running'
+    statusLine.textContent = '闲置 20 分钟，自动刷新已暂停。'
+  }
+  if (document.hidden) return
+  if (auto.checked && !busy && Date.now() >= next) sync()
+  else if (cards.some(c => c.pair || c.data?.expires)) render()
+}
+document.addEventListener('visibilitychange', tick)
+setInterval(tick, 500)
+sync()
+</script>
+</body>
+</html>

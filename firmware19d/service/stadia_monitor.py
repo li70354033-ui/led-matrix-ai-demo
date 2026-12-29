@@ -11,7 +11,7 @@ usb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(usb)
 
 NAMES = ("↑", "→", "↓", "←", "A", "Menu")
-SUPPORTED_FW = ("0.6.1", "0.6.2", "0.7.0", "0.8.0")
+SUPPORTED_FW = ("0.6.1", "0.6.2", "0.7.0", "0.8.0", "0.9.0", "0.9.1")
 HINT = {
     "pairing": "手柄进入橙灯闪烁配对模式",
     "reconnect": "打开已绑定的手柄",

@@ -1,0 +1,11 @@
+{
+  "pages": ["pages/mailbox/index"],
+  "window": {
+    "navigationBarTitleText": "点阵信箱",
+    "navigationBarBackgroundColor": "#f7f8f5",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f7f8f5"
+  },
+  "networkTimeout": { "request": 12000 },
+  "sitemapLocation": "sitemap.json"
+}

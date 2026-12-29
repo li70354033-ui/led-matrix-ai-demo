@@ -26,6 +26,7 @@
 #include "mbedtls/base64.h"
 #include "freertos/semphr.h"
 #include "d1_control.h"
+#include "d1_mailbox.h"
 #include "d1_web.h"
 #include "d1_store.h"
 #include "d1_setup.h"
@@ -37,12 +38,23 @@ static bool demo_candidate;
 static bool greeting_wait, greeting_active;
 static uint32_t greeting_session, previous_frames;
 static bool automatic_text;
+static bool mailbox_requested, mailbox_armed;
+static uint32_t mailbox_id;
+
+// Only called with control held. The mailbox owns the secret and performs
+// its network work asynchronously. Never cache a code in panel state.
+static void cancel_mailbox(void)
+{
+    if (mailbox_requested) d1_mailbox_cancel();
+    mailbox_requested=mailbox_armed=false;
+}
 static d1_usb_state_t resume_usb;
 static uint32_t resume_session;
 static int resume_cc, resume_orientation;
 static int64_t resume_before;
 static uint8_t queued_text[D1_RENDER_MAX_TEXT];
 static size_t queued_len;
+static unsigned mailbox_failures;
 static int64_t save_at, last_save, save_retry_at;
 static bool dim_prompt, intro_pending, show_clock, clock_overlay;
 static unsigned boot_step;
@@ -264,8 +276,13 @@ static void status(const char *cmd)
     put(",\"scan_init\":%s,\"power_init\":%s",tf(scanner_init),tf(power_init));
     put(","); network_fields(!strcmp(cmd,"status"));
     put(","); game_fields(false);
+    const char *store=queued_len?"pending":d1_store_status();
+    // Some early failures leave the previous record's status unchanged.
+    if (mailbox_id && unsaved_message && !queued_len &&
+        (!strcmp(store,"saved") || !strcmp(store,"restored") || !strcmp(store,"default")))
+        store="write_failed";
     put(",\"store\":\"%s\",\"source\":\"%s\",\"dbgpin\":\"%s\",\"ota_armed\":%s,\"ota_allowed\":%s,",
-        queued_len?"pending":d1_store_status(),d1_display_local_busy()?"test":source,d1_scan_dbgpin(),
+        store,d1_display_local_busy()?"test":source,d1_scan_dbgpin(),
         tf(d1_ota_armed()),tf(d1_power_ota_allowed() && !d1_ota_busy()));
     put("\"display\":{\"business\":\"%s\",\"clock_valid\":%s,\"boot_step\":%u,",
         show_game?d1_game_screen(&game):show_clock?"clock":"text",tf(clock_value()!=0),boot_step);
@@ -372,6 +389,13 @@ static void diagnostic(void)
     }
     put("],\"verdict\":\"%s\"",r.pass?"pass":"fail"); finish();
 }
+static void clear_queued_text(void)
+{
+    queued_len=0;
+    mailbox_failures=0;
+    d1_wipe(queued_text,sizeof(queued_text));
+}
+
 static void local_scene(void)
 {
     local=true;
@@ -382,6 +406,11 @@ static void local_scene(void)
 // incoming text has a separate capped brightness and no control privileges.
 static void stop_greeting(void)
 {
+    cancel_mailbox();
+    if (mailbox_id && queued_len) {
+        unsaved_message=true;
+        clear_queued_text();
+    }
     pad_request(false);
     show_clock=show_game=false;
     greeting_active=greeting_wait=demo_candidate=false;
@@ -501,6 +530,7 @@ static void save_inbox(void)
     }
     int64_t now=esp_timer_get_time();
     bool text_due=queued_len && now>=save_at;
+    if (mailbox_failures && (d1_setup_active() || d1_ota_armed())) text_due=false;
     if ((!text_due && !record) || pad_dark || d1_ota_busy() ||
         (show_game && !d1_game_finished(&game) && !d1_setup_active()) ||
         now<save_retry_at) return;
@@ -512,8 +542,11 @@ static void save_inbox(void)
     if (text_due) {
         unsaved_message=!d1_store_message(queued_text,queued_len);
         if (!unsaved_message) last_save=esp_timer_get_time();
-        queued_len=0;
-        d1_wipe(queued_text,sizeof(queued_text));
+        // Count actual mailbox writes only. Each retry passes the same dark
+        // storage gate, and any replacement takes over this single inbox.
+        if (unsaved_message && mailbox_id && ++mailbox_failures<3)
+            save_at=esp_timer_get_time()+3000000;
+        else clear_queued_text();
     }
     if (record) {
         for (unsigned i=0;i<D1_GAME_COUNT;++i)
@@ -539,6 +572,7 @@ static bool retain_usb_pause(const d1_power_status_t *p)
     if (!greeting_active || !greeting_session || !p->usb_paused ||
         p->fault_latched || p->fault_count || p->power_session!=greeting_session ||
         d1_ota_busy()) return false;
+    cancel_mailbox();
     d1_scan_set_brightness(0);
     clear_panel();
     pad_request(false);
@@ -633,7 +667,7 @@ static void greeting_tick(void)
 static struct {
     d1_ui_kind_t kind;
     const char *text, *flash;
-    unsigned value, short_seq, grant;
+    unsigned value, short_seq, grant, mailbox_seq;
     int64_t intro, flash_until, check_cloud, completed_hold;
     bool waiting, seen_ap;
 } panel;
@@ -663,6 +697,7 @@ static bool preload_ui(void)
 
 static void clear_panel(void)
 {
+    mailbox_armed=false;
     clock_overlay=false;
     boot_step=0;
     d1_display_ui(D1_UI_NONE,NULL,NULL,0);
@@ -714,7 +749,7 @@ static void paint(d1_ui_kind_t kind,const char *label,const char *text,unsigned 
         }
         return;
     }
-    if (kind==panel.kind && value==panel.value &&
+    if (kind!=D1_UI_MAILBOX && kind==panel.kind && value==panel.value &&
         (kind!=D1_UI_TEXT || text==panel.text)) return;
     bool clock_now=kind==D1_UI_CLOCK;
     if (kind!=D1_UI_NONE && (!dim_prompt || clock_overlay!=clock_now)) {
@@ -778,6 +813,10 @@ static void panel_tick(void)
         d1_wipe(&session,sizeof(session));
     }
     if (!greeting_active) {
+        // A routine dark interval for saving incoming text can retain an
+        // outstanding join request. A power/USB pause or mode switch cannot.
+        if (mailbox_requested && (!greeting_wait || !d1_power_wifi_allowed() ||
+            d1_setup_active() || d1_ota_busy() || d1_ota_armed())) cancel_mailbox();
         if (pad_requested && (!greeting_wait || !d1_power_wifi_allowed() ||
             d1_setup_active() || d1_ota_busy() || d1_ota_armed())) pad_request(false);
         return;
@@ -787,6 +826,7 @@ static void panel_tick(void)
     d1_power_status_t p;
     d1_power_get_status(&p);
     if (retain_usb_pause(&p) || p.fault_latched || p.fault_count) {
+        cancel_mailbox();
         pad_request(false);return;
     }
     d1_network_status_t net={0};
@@ -794,6 +834,7 @@ static void panel_tick(void)
     d1_setup_view_t ap;
     d1_setup_view(&ap);
     if (preview_level) {
+        cancel_mailbox();
         bool authorized=bench_until ? (t<bench_until && !net.clients && !ap.granted)
                                     : (ap.granted && ap.challenge==preview_challenge);
         if (ap.ready && authorized && !net.trial && net.hold_pct<12) {
@@ -807,10 +848,15 @@ static void panel_tick(void)
         if (ap.granted && !exit_at) panel.flash_until=0;
     }
     if (intro_pending) {panel.intro=t;intro_pending=false;}
-    if (net.short_seq!=panel.short_seq) {
-        if (!ap.active && !panel.seen_ap && !net.trial) {
+    unsigned clicks=net.short_seq-panel.short_seq;
+    if (clicks) {
+        if (mailbox_requested) {
+            cancel_mailbox();
+            --clicks; // the first short press only dismisses the private prompt
+        }
+        if (clicks && !ap.active && !panel.seen_ap && !net.trial) {
             unsigned old=show_game?2u:show_clock?1u:0u;
-            unsigned next=(old+(net.short_seq-panel.short_seq)%3u)%3u;
+            unsigned next=(old+clicks%3u)%3u;
             show_game=next==2;
             show_clock=next==1;
             if (old==2 && !show_game) {
@@ -855,8 +901,28 @@ static void panel_tick(void)
         panel.check_cloud=0;
     }
     if (panel.intro && t-panel.intro>=3300) panel.intro=0;
+    bool can_join=d1_mailbox_enabled() && !local && !show_game && !show_clock &&
+        !panel.intro && !panel.waiting && t>=panel.flash_until && !ap.active &&
+        !net.trial && !net.cloud_trial && net.mode && strcmp(net.mode,"ap") &&
+        p.wifi_allowed && p.ledpwr && !d1_ota_busy() && !d1_ota_armed();
+    bool released=net.mailbox_seq!=panel.mailbox_seq;
+    panel.mailbox_seq=net.mailbox_seq;
+    if (!can_join || net.hold_pct>=100) cancel_mailbox();
+    else {
+        // Require a physical hold observed during ordinary playback. A key
+        // released while dark, booting or in a game cannot trigger a later code.
+        if (released && mailbox_armed && !net.hold_pct) {
+            d1_mailbox_request();
+            mailbox_requested=true;
+        }
+        mailbox_armed=net.mailbox_window || (net.hold_pct>=12 && net.hold_pct<80);
+    }
     if (t<panel.completed_hold)
         paint(D1_UI_HOLD,"hold",NULL,100);
+    else if (can_join && net.mailbox_window)
+        paint(D1_UI_TEXT,"hold","松手",0);
+    else if (can_join && net.hold_pct>=12 && net.hold_pct<30)
+        paint(D1_UI_TEXT,"hold","按2秒",0);
     else if (!ap.active && net.hold_pct>=12 && net.hold_pct<100)
         paint(D1_UI_HOLD,"hold",NULL,net.hold_pct);
     else if (panel.waiting || (ap.active && !ap.ready))
@@ -873,7 +939,17 @@ static void panel_tick(void)
         game_paint(t);
     else if (show_clock)
         paint(D1_UI_CLOCK,"clock",NULL,clock_value());
-    else
+    else if (mailbox_requested) {
+        char prompt[7]={0};
+        if (d1_mailbox_overlay(prompt)) {
+            prompt[6]=0;
+            paint(D1_UI_MAILBOX,"mailbox",prompt,0);
+        } else {
+            mailbox_requested=false;
+            paint(D1_UI_NONE,"idle",NULL,0);
+        }
+        d1_wipe(prompt,sizeof(prompt));
+    } else
         paint(D1_UI_NONE,"idle",NULL,0);
     d1_wipe(&ap,sizeof(ap));
 }
@@ -923,7 +999,7 @@ static const char *nearby_apply(const char *action,const uint8_t *data,size_t le
     d1_play_t p={data[0],data[1],data[2]!=0,data[3]!=0};
     if (!d1_play_valid(&p)) return "invalid_settings";
     if (!boot_ok || !storage_ok || !d1_power_wifi_allowed()) return "power_denied";
-    if (!greeting_active || local || queued_len) return "not_ready";
+    if (!greeting_active || local || (queued_len && !mailbox_failures)) return "not_ready";
     if (!d1_power_keep_greeting(greeting_session)) return "power_denied";
     uint8_t clean[D1_RENDER_MAX_TEXT];
     size_t n=0;
@@ -960,6 +1036,8 @@ static const char *nearby_apply(const char *action,const uint8_t *data,size_t le
                 last_save=esp_timer_get_time();
                 preferences=p;tuned=true;unsaved_message=false;
                 if (n) {
+                    if (mailbox_failures) clear_queued_text();
+                    mailbox_id=0;
                     // Already normalized and validated against the same font.
                     if (d1_display_incoming(msg,n,&p)) {stop_greeting();why="not_ready";}
                     else {automatic_text=true;source="nearby";d1_display_pause(true);}
@@ -1142,6 +1220,20 @@ static void dispatch(char *line)
         local=!strcmp(arg,"local");
         source=local?"local":"cloud";
         start(cmd,NULL);put("\"source\":\"%s\"",source);finish();return;
+    }
+    // Physical USB only. Installs a board identity, never a WeChat membership.
+    if (!strcmp(cmd,"mailbox") && !http_target) {
+        d1_power_status_t state;
+        d1_power_get_status(&state);
+        d1_network_status_t net={0};
+        d1_network_get_status(&net);
+        bool ok=boot_ok && storage_ok && !d1_ota_busy() && !d1_ota_armed() &&
+            state.usb_state==D1_USB_ACTIVE && state.wifi_allowed && !state.ledpwr &&
+            !state.display_arm && !state.fault_count && !state.fault_latched &&
+            state.pwr_pg==1 && !strcmp(state.power_state,"off") && net.mode &&
+            !strcmp(net.mode,"off") && !net.trial && !net.cloud_trial && d1_mailbox_provision(arg);
+        if (!ok) { fail("mailbox","mailbox_rejected"); return; }
+        start("mailbox",NULL); put("\"restart_required\":true"); finish(); return;
     }
     if (!strcmp(cmd,"pair")) {
         d1_power_status_t state;
@@ -1358,7 +1450,9 @@ void d1_console_run(bool ok, bool nvs_ok, bool scan_ok, bool power_ok)
     }
 }
 
-const char *d1_cloud_receive(const uint8_t *msg,size_t len)
+// Both transports use the same ordered inbox. Assign the mailbox receipt
+// before unlocking so an intervening MQTT update cannot acquire its identity.
+static const char *receive_text(const uint8_t *msg,size_t len,uint32_t *accepted)
 {
     if (!control || xSemaphoreTake(control,pdMS_TO_TICKS(100))!=pdTRUE) return "busy";
     const char *why=NULL;
@@ -1378,13 +1472,18 @@ const char *d1_cloud_receive(const uint8_t *msg,size_t len)
         else {
             why=d1_display_incoming(msg,len,&preferences);
             if (!why) {
+                mailbox_id=0;
+                if (accepted) {
+                    d1_display_status_t d;
+                    d1_display_status(&d);
+                    *accepted=mailbox_id=d.incoming_id;
+                }
                 automatic_text=true;
                 source="cloud";
                 if (greeting_wait) d1_display_pause(true);
                 int64_t verify_at=esp_timer_get_time()+100000;
                 if (greeting_active && verify_at<greeting_next) greeting_next=verify_at;
-                d1_wipe(queued_text,sizeof(queued_text));
-                queued_len=0;
+                clear_queued_text();
                 unsaved_message=false;
                 if (!d1_store_play_same(msg,len,&preferences,false)) {
                     memcpy(queued_text,msg,len);
@@ -1399,6 +1498,55 @@ const char *d1_cloud_receive(const uint8_t *msg,size_t len)
     xSemaphoreGive(control);
     return why;
 }
+
+const char *d1_cloud_receive(const uint8_t *msg,size_t len)
+{
+    return receive_text(msg,len,NULL);
+}
+
+const char *d1_mailbox_accept(const uint8_t *msg,size_t len,uint32_t *accepted)
+{
+    if (!accepted) return "argument";
+    *accepted=0;
+    uint8_t clean[D1_RENDER_MAX_TEXT];
+    size_t n=0;
+    unsigned replaced=0;
+    d1_render_result_t rc=d1_render_normalize(clean,&n,msg,len,&replaced);
+    const char *why=rc==D1_RENDER_OK ? receive_text(clean,n,accepted) : d1_render_reason(rc);
+    d1_wipe(clean,sizeof(clean));
+    return why;
+}
+
+void d1_mailbox_receipt(uint32_t accepted,bool *shown,bool *saved)
+{
+    if (shown) *shown=false;
+    if (saved) *saved=false;
+    if (!accepted || !control || xSemaphoreTake(control,pdMS_TO_TICKS(100))!=pdTRUE) return;
+    d1_display_status_t d;
+    d1_display_status(&d);
+    if (accepted==mailbox_id && d.incoming_id==accepted && automatic_text && !local && d.cloud) {
+        // A dark save restarts playback with a new scan ID. Confirm the
+        // original message first, then the current *base* frame's commit.
+        // An overlay may have committed with the very same scan ID.
+        if (saved) *saved=storage_ok && !queued_len && !unsaved_message &&
+            d1_store_restored() && !d1_store_phone_text();
+        if (shown && greeting_active && !greeting_wait && !show_clock && !show_game &&
+            !intro_pending && !dim_prompt && !preview_level && panel.kind==D1_UI_NONE &&
+            !d.overlay_busy && !d.pending && !d.paused && !d.selftest &&
+            d.content_id && d.content_id==d.committed_id) {
+            d1_scan_stats_t st;
+            d1_power_status_t p;
+            d1_scan_get_stats(&st);
+            d1_power_get_status(&p);
+            *shown=boot_ok && scanner_init && power_init && !d1_ota_busy() &&
+                p.ledpwr && !p.usb_paused && !p.fault_latched && !p.fault_count &&
+                p.power_session==greeting_session && p.arm_fb==1 && p.pwr_pg==1 &&
+                st.running && !st.faulted && st.brightness && st.brightness<=8;
+        }
+    }
+    xSemaphoreGive(control);
+}
+
 bool d1_http_command(char *line,char *out,size_t n)
 {
     if (n<sizeof(response) || !control ||

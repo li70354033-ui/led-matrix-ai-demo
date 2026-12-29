@@ -1,5 +1,6 @@
 #include "sdkconfig.h"
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -16,6 +17,7 @@
 #include "board_pins.h"
 #include "version.h"
 #include "d1_scan.h"
+#include "d1_mailbox.h"
 #include "d1_power.h"
 #include "d1_source.h"
 #include "d1_display.h"
@@ -126,7 +128,9 @@ void app_main(void)
     // Keep the diagnostic console accessible even if setup or board checks fail.
     if (ok && settings) {
         d1_setup_init();
-        ok=d1_network_init(&cfg,d1_cloud_receive,d1_control_save_config)==ESP_OK && d1_web_init();
+        ok=d1_network_init(&cfg,d1_mailbox_mqtt,d1_control_save_config)==ESP_OK && d1_web_init();
+        // A missing device identity leaves the original modes and wired setup available.
+        if (ok && !d1_mailbox_init()) printf("D1 mailbox unavailable\n");
     } else ok=false;
     d1_wipe(&cfg,sizeof(cfg));
     esp_ota_img_states_t state;

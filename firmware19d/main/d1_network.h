@@ -17,6 +17,9 @@ typedef struct {
     const char *trial_reason;
     unsigned radio_waits;
     unsigned hold_pct, short_seq;
+    // Physical key only. This event never carries an actual join code.
+    unsigned mailbox_seq;
+    bool mailbox_window;
     bool has_wifi, cloud_trial;
     const char *cloud_result; // none, pending, saved or failed
     // Only the committed binding is visible. Never expose the trial or credentials.
