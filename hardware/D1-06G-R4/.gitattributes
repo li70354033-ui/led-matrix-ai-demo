@@ -1,0 +1,6 @@
+# Preserve the exact exchange bytes from the CAD exporters.
+*.dxf binary
+*.step binary
+*.stl binary
+*.3mf binary
+*.zip binary

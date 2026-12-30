@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D1 · 薄款外壳装配图册</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f3ef;color:#1c3333;margin:0;font:16px/1.7 "Microsoft YaHei","PingFang SC",sans-serif}
+main{max-width:1100px;margin:auto;padding:22px 28px 55px}header,.line,nav,.plate{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid #a5b5ad;padding-bottom:14px}.brand{font-size:21px;letter-spacing:.6px;font-weight:700}
+b{font-weight:700}small,.small{font-size:13px;color:#536b67}h1{font-size:clamp(26px,4vw,41px);letter-spacing:-1px;margin:17px 0 4px}h2{font-size:21px;margin:0 0 10px}
+h3{font-size:17px;margin:0 0 7px}p{margin:0 0 8px}.num,code{font-family:Consolas,monospace;font-size:14px;letter-spacing:.2px;overflow-wrap:anywhere}
+.num{font-weight:bold;color:#b64620}.stage,article{background:#fff;border:1px solid #dae1db;border-radius:16px}
+.stage{margin:16px 0;padding:13px;background:linear-gradient(138deg,#304f4f,#14292a);color:white}
+nav{flex-wrap:wrap;justify-content:flex-start;gap:7px}button{background:none;border:1px solid #63807a;border-radius:20px;font:inherit;font-size:14px;padding:6px 15px;color:#e4eeed;cursor:pointer}
+.on,button:hover{background:#f2f5ef;color:#1f3434}button:focus-visible{outline:3px solid #ff8844}label{margin-left:auto;font-size:14px}
+input{vertical-align:middle;accent-color:#ec7846;max-width:137px}canvas{display:block;width:100%;height:clamp(250px,36vw,396px);touch-action:none;cursor:grab}
+.note{font-size:13px;color:#c1d4cd;padding:2px 7px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+article{padding:21px;min-width:0}article p:last-child{margin-bottom:0}.plate{border-top:1px solid #e4e9e6;padding:12px 0}
+.plate img{width:33%;max-height:103px;object-fit:contain;background:#f2f4f2;border-radius:10px}
+.plate div{flex:1}.hot{color:#ae4219}.rule{border-top:1px solid #dae1db;margin-top:16px;padding-top:15px}svg{display:block;width:100%;height:auto}
+ol{margin:0;padding-left:22px}li{padding:4px}li::marker{color:#b64620;font-weight:bold}.bar{height:8px;width:72px;background:radial-gradient(circle,#e7783f 2.4px,transparent 2.8px) 0 0/8px 8px}
+@media(max-width:700px){main{padding:15px 12px 35px}.cols{grid-template-columns:1fr}.brand{font-size:17px}.bar{display:none}label{margin:5px auto 0 0}article{padding:15px}button{padding:5px 10px}.line{display:block}h2{font-size:19px}header .num{font-size:12px}}
+@media print{body{background:white;font-size:11pt}main{padding:0}.stage,button{display:none}article{break-inside:avoid;padding:10px}.cols{gap:8px}h1{font-size:22pt}}
+</style>
+<main>
+<header><span class="brand">点阵信箱　/　结构图册</span><span class="bar"></span><span class="num">D1-06G　B01　/　R4</span></header>
+<div class="line"><h1>薄款外壳装配指南</h1><b>148 × 54 × 22 mm</b></div>
+<p>先用现有亚克力试装，再试按键、插头和显示，最后点胶。两盘合计一套外壳，余一颗备用键帽。</p>
+<section id="viewer" class="stage">
+<nav><button data-view="normal" class="on">整机</button><button data-view="open">分解</button><button data-view="side">接口端</button><button data-view="rear">背面</button>
+<label>分解距离 <input id="apart" type="range" min="0" max="22" value="0"></label></nav>
+<canvas id="assembly" aria-label="可拖动的点阵屏装配模型"></canvas>
+<div class="note">拖动旋转 · Ctrl 加滚轮缩放 · 再点视图复位。键帽用橙色标识，第二盘实际同色。电子件仅示意主要位置。</div>
+</section>
+<p hidden id="flat">浏览器未启用 WebGL，请参照下方端面图和装配步骤。</p>
+<div class="cols">
+<article id="end">
+<h2>先对方向</h2>
+<p>显示面朝上，接口短边朝向自己。左侧是指示灯，中间是 USB-C，右侧是按键。</p>
+<svg viewBox="0 0 440 224" role="img" aria-label="从左侧边至指示灯、USB、按键中心的距离分别为 12、27、42 毫米">
+<rect x="31" y="22" width="378" height="154" rx="5" fill="#f1eadb" stroke="#9b9a8b"/>
+<path d="M31 72.4H409" stroke="#bbb8a9" stroke-dasharray="4 4"/>
+<g font-size="12" text-anchor="middle" fill="#455959"><text x="220" y="15">显示面 ↑</text><text x="220" y="165">后盖</text></g>
+<g fill="#1b3434"><circle cx="115" cy="61.9" r="12.6"/><rect x="173.8" y="46.01" width="92.4" height="51.8" rx="14"/><circle cx="325" cy="72.4" r="26.25"/></g>
+<circle cx="115" cy="61.9" r="4" fill="#9cda73"/><circle cx="325" cy="72.4" r="24.5" fill="#e5743e"/>
+<rect x="189" y="60" width="62" height="23" rx="10" stroke="#b8c7c1" stroke-width="3" fill="none"/><path d="M197 71.5H243" stroke="#889e99" stroke-width="4"/>
+<g font-size="15" text-anchor="middle" font-weight="bold" fill="#1b3434"><text x="115" y="127">指示灯</text><text x="220" y="127">USB-C</text><text x="325" y="127">按键</text></g>
+<path d="M31 190H409M31 182V197M409 182V197M115 177V197M220 177V197M325 177V197" stroke="#597676"/>
+<g font-size="14" text-anchor="middle" fill="#1b3434" font-family="Consolas,monospace"><text x="31" y="214">0</text><text x="115" y="214">12</text><text x="220" y="214">27</text><text x="325" y="214">42</text><text x="409" y="214">54</text></g></svg>
+<small>数字是自左边缘起算的中心位置，单位 mm。翻到背面操作时，左右会反过来。</small>
+</article>
+<article>
+<h2>只打印两盘</h2><p class="small">A1 mini · 0.4 mm 喷嘴 · 纹理 PEI 板 · Bambu PLA Basic · 0.20 mm 层高 · 无支撑</p>
+<div class="plate"><img src="@@01_case@@" alt="第一盘摆放"><div><h3>01　前框和后盖</h3>46.97 g　约 2 小时 16 分<br><small>两块均外表面贴床，保持原摆放。</small></div></div>
+<div class="plate"><img src="@@02_mask_keys@@" alt="第二盘摆放"><div><h3>02　黑色挡板和两颗键帽</h3>5.65 g　约 38 分钟<br><small>挡板平面贴床。键帽凸缘贴床，一用一备。</small></div></div>
+<p class="small">可直接打印的文件在 <code>print/</code>。关闭传统延时摄影。机型、喷嘴、热床或材料不同时，改用 <code>projects/</code> 工程重新切片。严禁缩放。</p>
+</article></div>
+<div class="cols"><article>
+<h2>装配顺序</h2>
+<ol><li>断电，确认 PCB 已去工艺边和毛刺，未装调试排针。前框外表面朝下，内腔向上。</li>
+<li>撕去亚克力两面保护膜，平放到十处限位筋之间。不要将偏大的片材压弯塞入。</li>
+<li>装黑色挡板，平面接触亚克力，两处凹槽朝向 PCB 并对准侧键和 USB 焊脚。</li>
+<li>PCB 的 LED 面朝挡板。键帽从分缝放入，宽凸缘朝内对准侧键，窄端朝外。对齐四根定位柱和中间两处导向舌，垂直合盖。</li>
+<li>先检查键帽不顶住开关，能按下并自行回弹，USB 插头能插到底。再通电检查显示和侧键，确认后断电。</li>
+<li>在远离接口、按键、天线、透光区和 PCB 的壳体接缝少量点胶，合盖固定。不要让胶进入活动间隙。</li></ol>
+</article>
+<article><h2>亚克力适配</h2><p><b>现有偏小片材用默认第一盘。</b> 底部限位约 141.9 × 47.9，挡板导向 142.3 × 48.3。按目测推算，现有片材装入后长宽各剩约 0.2～0.7 mm 总活动量。</p>
+<p>若仍有侧向松动，在相对两侧的限位筋内面等量贴薄胶带，逐层试放。若只有厚度方向轻响，在挡板与亚克力之间的遮光边加一层约 0.1 mm 的薄双面胶，避免遮住显示区。合盖困难时撤掉垫层。</p>
+<p class="rule"><b>新加工默认款</b>　成品 141.6 × 47.6 × 1.0，四角 R5。按 1∶1 DXF 外轮廓切割，由加工方补偿切缝，先核首件。</p>
+<p><b>足尺 142 × 48 片材</b>　用 <code>full142/print/</code> 下的第一盘替换默认第一盘。第二盘通用。<strong class="hot">两个第一盘只选一个。</strong></p>
+</article></div>
+<div class="small">以上是模型与本机切片核对结果。尚未实物打印，装配手感、片材尺寸、线材外形与按键回弹须实物复核。</div>
+</main><script>const assemblyData=@@SCENE@@;
+@@SCRIPT@@
+</script></html>
