@@ -6,7 +6,7 @@ D1-19D · ESP32-S3 · 48 × 16 红色点阵 · 点阵信箱 v0.9.2
 
 **[D1-06G B01 薄款外壳 R4](hardware/D1-06G-R4/README.md)** · [两盘打印包](hardware/D1-06G-R4/D1-06G-R4-A1mini-FINAL.zip) · [结构源文件与复核](hardware/D1-06G-R4/BUILD.md)
 
-适用 A1 mini、0.4 mm 喷嘴、纹理 PEI 板和 PLA Basic。现有偏小亚克力选默认第一盘，足尺 142 × 48 mm 面板用备用第一盘替换。第二盘通用，含一块挡板和两颗键帽。已完成本机切片和结构检查，待实物试装。
+适用 A1 mini、0.4 mm 喷嘴、纹理 PEI 板和 Bambu PLA Basic。下载打印包后解压，打开 `print/` 下的两份切片，在「预览」点「打印单盘」。[第一盘外壳](hardware/D1-06G-R4/print/D1_R4_01_case_A1mini.gcode.3mf) 用 6 道墙，适合现有偏小亚克力。足尺 142 × 48 mm 面板用备用第一盘替换。[第二盘挡板和两颗键帽](hardware/D1-06G-R4/print/D1_R4_02_mask_keys_A1mini.gcode.3mf) 通用，保留原 3 道墙切片。已完成本机切片和结构检查，待实物试装。
 
 [手机加入和发字](docs/D1-20D.md#use) · [平台与代码](docs/D1-20D.md#map) · [免费额度与续期](docs/D1-20D.md#quota) · [编译与测试](docs/D1-20D.md#build) · [接入新屏](docs/D1-20D.md#deploy) · [恢复](docs/D1-20D.md#recovery) · [验收记录](docs/D1-20D.md#qa)
 

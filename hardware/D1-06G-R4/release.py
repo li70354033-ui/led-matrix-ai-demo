@@ -5,6 +5,7 @@ log files or original electrical designs are needed in the delivery.
 """
 
 import argparse
+import json
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -23,6 +24,36 @@ def triangles(t):
     return {(tuple(sorted(tuple(v) for v in face))) for face in t.triangles.round(3)}
 
 
+def verify_direct(z, root, cfg, layout, project):
+    """Only a toolpath should be loadable. Geometry belongs in the project."""
+    code = "Metadata/plate_1.gcode"
+    assert [n for n in z.namelist() if n.endswith(".gcode")] == [code]
+    assert not any(n.startswith(("3D/Objects/", "3D/_rels/")) for n in z.namelist())
+    assert len(root.find("{*}resources")) == len(root.find("{*}build")) == 0
+    assert not cfg.findall(".//model_instance") and not cfg.findall("./object")
+    plate, = cfg.findall("./plate")
+    assert plate.find("metadata[@key='gcode_file']").get("value") == code
+    links = ET.fromstring(z.read("Metadata/_rels/model_settings.config.rels"))
+    assert [rel.get("Target") for rel in links] == ["/" + code]
+    assert z.read("Metadata/plate_1.png").startswith(b"\x89PNG\r\n\x1a\n")
+    data = json.loads(z.read("Metadata/plate_1.json"))
+    info, = ET.fromstring(z.read("Metadata/slice_info.config")).findall("./plate")
+    attrs = {m.get("key"): m.get("value") for m in info.findall("metadata")}
+    assert attrs["printer_model_id"] == "N1" and attrs["nozzle_diameters"] == "0.4"
+    assert abs(float(attrs["first_layer_time"]) - data["first_layer_time"]) < 1e-5
+    names = [name for name, _, _ in layout]
+    assert [obj["name"] for obj in data["bbox_objects"]] == names
+    objects = info.findall("object")
+    assert [obj.get("name") for obj in objects] == names
+    assert all(obj.get("skipped") == "false" for obj in objects)
+    labels = ",".join(obj.get("identify_id") for obj in objects)
+    assert f"; model label id: {labels}\n".encode() in z.read(code)
+    with ZipFile(project) as editable:
+        key = "Metadata/project_settings.config"
+        assert json.loads(z.read(key)) == json.loads(editable.read(key))
+    print(project.name, "direct print OK", names)
+
+
 def verify_archive(path, layout, objs):
     with ZipFile(path) as z:
         assert not z.testzip() and len(z.namelist()) == len(set(z.namelist()))
@@ -34,6 +65,10 @@ def verify_archive(path, layout, objs):
         root = ET.fromstring(z.read("3D/3dmodel.model"))
         cfg = ET.fromstring(z.read("Metadata/model_settings.config"))
         assert root.get("unit") == "millimeter"
+        if path.name.endswith(".gcode.3mf"):
+            project = path.parent.parent / "projects" / path.name.replace(".gcode.3mf", ".3mf")
+            verify_direct(z, root, cfg, layout, project)
+            return
         items = root.findall("./{*}build/{*}item")
         assert len(items) == len(layout)
         for item, (name, x, y) in zip(items, layout, strict=True):

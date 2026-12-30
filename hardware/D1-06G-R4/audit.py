@@ -79,6 +79,18 @@ def inspect(path, metadata):
         assert settings["filament_settings_id"] == ["Bambu PLA Basic @BBL A1M"]
         assert settings["curr_bed_type"] == "Textured PEI Plate"
         assert settings["layer_height"] == "0.2" and settings["initial_layer_print_height"] == "0.2"
+        case = "01_case" in path.name
+        process = dict(
+            wall_loops="6" if case else "3",
+            top_shell_layers="5",
+            bottom_shell_layers="5",
+            sparse_infill_density="25%" if case else "20%",
+            enable_support="0",
+            brim_type="no_brim",
+        )
+        for key, value in process.items():
+            assert settings[key] == value, (path, key, settings[key])
+            assert f"; {key} = {value}\n".encode() in raw, (path, key)
     layers = defaultdict(set)
     walls = defaultdict(list)
     regs = defaultdict(list)
@@ -168,6 +180,7 @@ def inspect(path, metadata):
         assert v == set(range(1, expected[k] + 1)), (k, v)
     info = dict(
         studio=version,
+        process=process,
         sha256=digest(path),
         gcode_sha256=hashlib.sha256(raw).hexdigest(),
         time_s=int(stat["prediction"]),

@@ -1,10 +1,18 @@
 {
   "D1_R4_01_case_A1mini.gcode.3mf": {
     "studio": "02.09.02.65",
-    "sha256": "5efa438382f32df3b70f28d8b2beecb25a853f4b4256114ed34277109a665acb",
-    "gcode_sha256": "b7402cec01786c9b56de878c321c0456d3235b19c4357ef80dd073fad1a7e148",
-    "time_s": 8174,
-    "mass_g": 46.97,
+    "process": {
+      "wall_loops": "6",
+      "top_shell_layers": "5",
+      "bottom_shell_layers": "5",
+      "sparse_infill_density": "25%",
+      "enable_support": "0",
+      "brim_type": "no_brim"
+    },
+    "sha256": "c12fa954086cbd4cce072ece434a68a1c6b8b9ac14a1872177dd29e6f016c5ab",
+    "gcode_sha256": "0534a587a48dc1f518dbf68a60b1a9e658efd4348e796997bbb4e624f8ad2685",
+    "time_s": 8638,
+    "mass_g": 47.76,
     "warnings": [
       "not_support_traditional_timelapse"
     ],
@@ -14,9 +22,7 @@
       "back": 89,
       "front": 60
     },
-    "max_single_bridge_segment_mm": {
-      "back": 4.616
-    },
+    "max_single_bridge_segment_mm": {},
     "flex_mm": [
       0.0878,
       0.08,
@@ -156,7 +162,15 @@
   },
   "D1_R4_02_mask_keys_A1mini.gcode.3mf": {
     "studio": "02.09.02.65",
-    "sha256": "322f9c3bfe794f46b576dfeb0c6f45e974835de3f2ec701c31a62d6d24309194",
+    "process": {
+      "wall_loops": "3",
+      "top_shell_layers": "5",
+      "bottom_shell_layers": "5",
+      "sparse_infill_density": "20%",
+      "enable_support": "0",
+      "brim_type": "no_brim"
+    },
+    "sha256": "84dddaec1e0f54cf9b20942f192acd8c6ce653a4614360a86b6aa2a84a3dfc04",
     "gcode_sha256": "adb6777268f58bc5bcf46eb608ef32331ef4570daac72791ed943eaa85d96969",
     "time_s": 2257,
     "mass_g": 5.65,

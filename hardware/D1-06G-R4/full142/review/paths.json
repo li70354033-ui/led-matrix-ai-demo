@@ -1,10 +1,18 @@
 {
   "D1_R4_01_case_full142_A1mini.gcode.3mf": {
     "studio": "02.09.02.65",
-    "sha256": "792104500d6003a402ed7acb8f2de8cb9ce0ba282085ace0f9be01830abefc4d",
-    "gcode_sha256": "45c36ceae12b611e0ef76088ff762ade552b65c544c5235a7a651af49d6d2abc",
-    "time_s": 8162,
-    "mass_g": 46.96,
+    "process": {
+      "wall_loops": "6",
+      "top_shell_layers": "5",
+      "bottom_shell_layers": "5",
+      "sparse_infill_density": "25%",
+      "enable_support": "0",
+      "brim_type": "no_brim"
+    },
+    "sha256": "5a772aa48f1fe51e3b0095aef5574dc4a1dbc916c17848e7f8414fcf5f308147",
+    "gcode_sha256": "fb50be78ec434b47836ac62f600f63a8afd5075b14dfbfba5e1a179e886427bf",
+    "time_s": 8620,
+    "mass_g": 47.75,
     "warnings": [
       "not_support_traditional_timelapse"
     ],
@@ -14,9 +22,7 @@
       "back": 89,
       "front": 60
     },
-    "max_single_bridge_segment_mm": {
-      "back": 4.616
-    },
+    "max_single_bridge_segment_mm": {},
     "flex_mm": [
       0.0878,
       0.08,

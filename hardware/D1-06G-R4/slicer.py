@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import zipfile
+from xml.dom import minidom
 from xml.etree import ElementTree as ET
 
 EXE = Path(os.getenv("D1_STUDIO", "C:/Program Files/Bambu Studio/bambu-studio.exe"))
@@ -76,6 +77,52 @@ def run(args, folder):
         raise RuntimeError((folder, r.returncode, (r.stdout + r.stderr)[-800:]))
 
 
+def direct_print(source, destination):
+    """Mirror Studio's SkipModel export. Keep the original sliced toolpath intact."""
+    machine = js(PROFILES / "machine" / "Bambu Lab A1 mini.json")
+    assert machine["model_id"] == "N1"
+    with zipfile.ZipFile(source) as src:
+        settings = json.loads(src.read("Metadata/project_settings.config"))
+        assert settings["printer_model"] == machine["name"] == "Bambu Lab A1 mini"
+        plate = json.loads(src.read("Metadata/plate_1.json"))
+        code = "Metadata/plate_1.gcode"
+        assert [n for n in src.namelist() if n.endswith(".gcode")] == [code]
+        assert hashlib.md5(src.read(code)).hexdigest() == src.read(code + ".md5").decode().strip().lower()
+        with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as out:
+            for name in src.namelist():
+                if name.startswith(("3D/Objects/", "3D/_rels/")) or name == "Metadata/cut_information.xml":
+                    continue
+                data = src.read(name)
+                if name == "3D/3dmodel.model":
+                    # Preserve Studio's metadata, including its XML namespaces.
+                    doc = minidom.parseString(data)
+                    for tag in ("resources", "build"):
+                        node, = doc.getElementsByTagName(tag)
+                        for child in list(node.childNodes):
+                            node.removeChild(child)
+                        node.appendChild(doc.createTextNode("\n "))
+                    data = doc.toxml(encoding="UTF-8")
+                elif name == "Metadata/model_settings.config":
+                    doc = minidom.parseString(data)
+                    for tag in ("object", "model_instance", "assemble"):
+                        for node in doc.getElementsByTagName(tag):
+                            node.parentNode.removeChild(node)
+                    data = doc.toxml(encoding="UTF-8")
+                elif name == "Metadata/slice_info.config":
+                    # The CLI can leave the model ID blank and first-layer time uninitialized.
+                    doc = minidom.parseString(data)
+                    meta = {m.getAttribute("key"): m for m in doc.getElementsByTagName("metadata")}
+                    assert meta["printer_model_id"].getAttribute("value") in ("", machine["model_id"])
+                    seconds = plate["first_layer_time"]
+                    assert 0 <= seconds <= float(meta["prediction"].getAttribute("value"))
+                    meta["printer_model_id"].setAttribute("value", machine["model_id"])
+                    meta["first_layer_time"].setAttribute("value", f"{seconds:.6f}")
+                    data = doc.toxml(encoding="UTF-8")
+                out.writestr(name, data)
+        with zipfile.ZipFile(destination) as check:
+            assert not check.testzip() and check.read(code) == src.read(code)
+
+
 def slice_job(label, data, work, out):
     case = label == "01_case"
     a = work / "editable" / label
@@ -85,7 +132,7 @@ def slice_job(label, data, work, out):
     profiles(a, "0.20mm Strength" if case else "0.20mm Standard")
     p = js(a / "process.json")
     p.update(
-        wall_loops="4" if case else "3",
+        wall_loops="6" if case else "3",
         sparse_infill_density="25%" if case else "20%",
         top_shell_layers="5",
         bottom_shell_layers="5",
@@ -202,7 +249,7 @@ def slice_job(label, data, work, out):
         (out / "review" / (label + ".png")).write_bytes(z.read("Metadata/plate_1.png"))
         print(label, "slice OK", stat.get("prediction"), stat.get("weight"), alerts, flush=True)
     shutil.copyfile(a / project, out / "projects" / project)
-    shutil.copyfile(b / sliced, out / "print" / sliced)
+    direct_print(b / sliced, out / "print" / sliced)
 
 
 if __name__ == "__main__":
